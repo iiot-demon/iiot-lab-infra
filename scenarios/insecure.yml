@@ -1,0 +1,19 @@
+name: insecure
+status: deployable_with_prerequisites
+simulation_compose:
+  - simulation/compose.yaml
+  - simulation/compose.insecure.yaml
+controller_default: demo
+exposure:
+  transport: modbus-tcp
+  bind_interface: isolated_ot_only
+  endpoints:
+    temperature: 15020
+    level: 15021
+    heater: 15030
+    valve: 15031
+assumptions:
+  - no_vlan_segmentation
+  - no_modbus_authentication_or_encryption
+  - gateway_broker_managed_separately
+  - no_public_routing_to_ot

@@ -1,0 +1,12 @@
+# Scenario 1: expose selected Modbus services to the Pi over a dedicated OT LAN.
+# Each device listens on container port 5020, therefore needs a unique HOST port.
+# OT_BIND_IP defaults to loopback; explicitly set the isolated interface IP.
+services:
+  temperature:
+    ports: ['${OT_BIND_IP:-127.0.0.1}:15020:5020/tcp']
+  level:
+    ports: ['${OT_BIND_IP:-127.0.0.1}:15021:5020/tcp']
+  heater:
+    ports: ['${OT_BIND_IP:-127.0.0.1}:15030:5020/tcp']
+  valve:
+    ports: ['${OT_BIND_IP:-127.0.0.1}:15031:5020/tcp']

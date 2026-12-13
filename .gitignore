@@ -1,0 +1,16 @@
+# Local/secret machine-specific Ansible settings
+ansible/inventory.ini
+ansible/group_vars/ot_simulation.yml
+ansible/group_vars/*.vault.yml
+*.retry
+# Runtime config
+simulation/.env
+.env
+*.local
+# Test/runtime artifacts
+__pycache__/
+.pytest_cache/
+*.pyc
+results/
+*.pcap
+.DS_Store

@@ -1,0 +1,18 @@
+name: Validate lab infrastructure
+on:
+  push:
+  pull_request:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: bash -n lab.sh
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Validate Compose (without starting containers)
+        run: docker compose --env-file simulation/.env.example -f simulation/compose.yaml -f simulation/compose.insecure.yaml config --quiet

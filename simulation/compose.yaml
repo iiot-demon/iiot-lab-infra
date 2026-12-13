@@ -1,0 +1,83 @@
+# The actual device implementation (Dockerfile + Python files) is owned by
+# iiot-lab-devices, not this repo. Initially use original iiot-ot-lab/services.
+name: iiot-ot-simulation
+
+x-device: &device
+  image: ${SIMULATED_DEVICE_IMAGE:-iiot-lab/devices:local}
+  build:
+    context: ${IIOT_DEVICE_BUILD_CONTEXT:-../../iiot-ot-lab/services}
+  restart: unless-stopped
+
+services:
+  openplc:
+    image: ${OPENPLC_IMAGE:-ghcr.io/autonomy-logic/openplc-runtime:v4.3.2}
+    cap_add: [SYS_NICE]
+    volumes:
+      - plc-data:/var/run/runtime
+    ports:
+      - '127.0.0.1:8443:8443'  # OpenPLC Editor API; NOT Modbus TCP
+    networks:
+      ot:
+        ipv4_address: 172.30.88.10
+        mac_address: '02:42:ac:1e:58:0a'
+    restart: unless-stopped
+
+  temperature:
+    <<: *device
+    command: ['python', 'device.py', '--kind', 'sensor', '--name', 'temperature', '--initial', '20']
+    networks:
+      ot:
+        ipv4_address: 172.30.88.20
+        mac_address: '02:42:ac:1e:58:14'
+
+  level:
+    <<: *device
+    command: ['python', 'device.py', '--kind', 'sensor', '--name', 'level', '--initial', '30']
+    networks:
+      ot:
+        ipv4_address: 172.30.88.21
+        mac_address: '02:42:ac:1e:58:15'
+
+  heater:
+    <<: *device
+    command: ['python', 'device.py', '--kind', 'actuator', '--name', 'heater']
+    networks:
+      ot:
+        ipv4_address: 172.30.88.30
+        mac_address: '02:42:ac:1e:58:1e'
+
+  valve:
+    <<: *device
+    command: ['python', 'device.py', '--kind', 'actuator', '--name', 'valve']
+    networks:
+      ot:
+        ipv4_address: 172.30.88.31
+        mac_address: '02:42:ac:1e:58:1f'
+
+  plant:
+    <<: *device
+    command: ['python', 'plant.py', '--step', '0.5']
+    depends_on: [temperature, level, heater, valve]
+    networks:
+      ot:
+        ipv4_address: 172.30.88.40
+        mac_address: '02:42:ac:1e:58:28'
+
+  # Optional replacement controller until OpenPLC ST + Modbus master are configured.
+  # Never run simultaneously with active OpenPLC actuator control.
+  demo-controller:
+    <<: *device
+    profiles: ['demo']
+    command: ['python', 'demo_controller.py']
+    depends_on: [temperature, level, heater, valve, plant]
+    networks: [ot]
+
+networks:
+  ot:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.88.0/24
+
+volumes:
+  plc-data:

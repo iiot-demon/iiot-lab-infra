@@ -1,0 +1,13 @@
+name: secure
+status: planned_not_deployable
+simulation_compose:
+  - simulation/compose.yaml
+  - simulation/compose.secure.yaml
+requires:
+  - enforced_ot_iot_dmz_security_zones
+  - gateway_firewall_and_routing
+  - modbus_collector_allowlist
+  - no_cloud_to_plc_route
+  - tests_demonstrating_denied_cross_zone_access
+  - managed_switch_or_virtual_vlan_trunk_where_appropriate
+note: A VLAN label alone is not isolation and Compose alone cannot enforce the Pi firewall.

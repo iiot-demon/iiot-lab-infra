@@ -1,0 +1,49 @@
+---
+- name: Preflight existing Debian OT simulation host (read-only)
+  hosts: ot_simulation
+  gather_facts: true
+  vars:
+    bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    device_dir: "{{ ot_device_build_context | default(ansible_user_dir ~ '/iiot-ot-lab/services') }}"
+  tasks:
+    - name: Confirm Debian Linux (no package installation)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['system'] == 'Linux'
+          - ansible_facts['distribution'] == 'Debian'
+        fail_msg: This project currently expects an existing Debian VM.
+
+    - name: Confirm Docker Compose is present
+      ansible.builtin.command:
+        argv: [docker, compose, version]
+      changed_when: false
+
+    - name: Check existing device build context
+      ansible.builtin.stat:
+        path: "{{ device_dir }}/Dockerfile"
+      register: device_dockerfile
+
+    - name: Require uploaded device implementation sources
+      ansible.builtin.assert:
+        that: device_dockerfile.stat.exists
+        fail_msg: "Missing {{ device_dir }}/Dockerfile; copy the original uploaded services/ directory or set ot_device_build_context."
+
+    - name: Validate OT listener bind address
+      ansible.builtin.assert:
+        that:
+          - bind_address != '0.0.0.0'
+          - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
+        fail_msg: "ot_bind_ip must be 127.0.0.1 or an actual IPv4 address assigned to this VM; never 0.0.0.0."
+
+    - name: Describe selected interfaces and routes
+      ansible.builtin.command:
+        argv: [ip, -brief, address]
+      register: interfaces
+      changed_when: false
+
+    - name: Print inspection summary
+      ansible.builtin.debug:
+        msg:
+          - "Build context: {{ device_dir }}"
+          - "Modbus host bind address: {{ bind_address }}"
+          - "Interfaces: {{ interfaces.stdout_lines }}"

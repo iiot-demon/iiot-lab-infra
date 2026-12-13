@@ -1,0 +1,5 @@
+# RESERVED for Scenario 2. This is intentionally NOT deployed as security hardening.
+# A secure deployment requires enforced OT/IT segregation, gateway allowlisting,
+# and a verified collector path. Changing Compose alone is insufficient.
+# See networking/secure/README.md.
+services: {}

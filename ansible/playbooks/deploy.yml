@@ -1,0 +1,92 @@
+---
+- name: Deploy insecure OT simulation to existing Debian VM
+  hosts: ot_simulation
+  gather_facts: true
+  vars_files:
+    - ../../versions.yml
+  vars:
+    bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    device_dir: "{{ ot_device_build_context | default(ansible_user_dir ~ '/iiot-ot-lab/services') }}"
+    deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-lab-infra') }}"
+    controller: "{{ ot_controller | default('demo') }}"
+  tasks:
+    - name: Validate scenario and controller selection
+      ansible.builtin.assert:
+        that:
+          - controller in ['demo', 'openplc']
+          - bind_address != '0.0.0.0'
+          - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
+        fail_msg: 'Invalid controller or OT interface. See docs/deployment.md.'
+
+    - name: Verify the device Dockerfile is present
+      ansible.builtin.stat:
+        path: "{{ device_dir }}/Dockerfile"
+      register: device_dockerfile
+
+    - name: Require real device sources, not placeholder containers
+      ansible.builtin.assert:
+        that: device_dockerfile.stat.exists
+        fail_msg: "Expected actual device sources in {{ device_dir }}"
+
+    - name: Inspect legacy Compose project containers (do not disrupt existing OT lab)
+      ansible.builtin.command:
+        argv: [docker, ps, --filter, label=com.docker.compose.project=iiot-ot-lab, --quiet]
+      register: legacy_containers
+      changed_when: false
+
+    - name: Refuse competing OpenPLC/simulation deployments
+      ansible.builtin.assert:
+        that: legacy_containers.stdout | trim == ''
+        fail_msg: >-
+          Original project iiot-ot-lab still has running containers.
+          Stop it intentionally with 'docker compose down' from its original directory
+          (without -v) before deploying the migrated simulation.
+          This playbook will not stop or overwrite it automatically.
+
+    - name: Create simulation directory
+      ansible.builtin.file:
+        path: "{{ deployment_root }}/simulation"
+        state: directory
+        mode: '0755'
+
+    - name: Copy simulation compose files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../simulation/{{ item }}"
+        dest: "{{ deployment_root }}/simulation/{{ item }}"
+        mode: '0644'
+      loop:
+        - compose.yaml
+        - compose.insecure.yaml
+
+    - name: Generate the scenario-specific Compose variables
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/simulation.env.j2"
+        dest: "{{ deployment_root }}/simulation/.env"
+        mode: '0600'
+
+    - name: Validate effective Compose configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.yaml
+          - -f
+          - compose.insecure.yaml
+          - config
+          - --quiet
+        chdir: "{{ deployment_root }}/simulation"
+      changed_when: false
+
+    - name: Start OT services (with optional stand-in controller)
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + (['--profile', 'demo'] if controller == 'demo' else []) + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--build', '--remove-orphans'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr or 'Built' in compose_up.stderr"
+
+    - name: Explain OpenPLC plugin configuration boundary
+      ansible.builtin.debug:
+        msg: >-
+          OpenPLC starts but its Modbus master plugin/ST mapping is not configured by this repository.
+          Selected controller={{ controller }}; demo-controller must be stopped before activating real PLC control.

@@ -1,0 +1,47 @@
+---
+- name: Verify running OT simulation and read-only Modbus endpoints
+  hosts: ot_simulation
+  gather_facts: true
+  vars:
+    deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-lab-infra') }}"
+    bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    controller: "{{ ot_controller | default('demo') }}"
+  tasks:
+    - name: Ensure test directory exists
+      ansible.builtin.file:
+        path: "{{ deployment_root }}/tests"
+        state: directory
+        mode: '0755'
+
+    - name: Install stdlib Modbus read-only test script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../tests/test_modbus.py"
+        dest: "{{ deployment_root }}/tests/test_modbus.py"
+        mode: '0755'
+
+    - name: Read names of running Compose services
+      ansible.builtin.command:
+        argv: [docker, compose, -f, compose.yaml, -f, compose.insecure.yaml, ps, --status, running, --services]
+        chdir: "{{ deployment_root }}/simulation"
+      register: running_services
+      changed_when: false
+
+    - name: Verify required services are running
+      ansible.builtin.assert:
+        that:
+          - item in running_services.stdout_lines
+        fail_msg: "{{ item }} is not running. Inspect docker compose logs."
+      loop: "{{ ['openplc', 'temperature', 'level', 'heater', 'valve', 'plant'] + (['demo-controller'] if controller == 'demo' else []) }}"
+
+    - name: Read sensor registers and actuator coils without modifying them
+      ansible.builtin.command:
+        argv: [python3, "{{ deployment_root }}/tests/test_modbus.py", --host, "{{ bind_address }}"]
+      register: modbus_result
+      changed_when: false
+      retries: 5
+      delay: 2
+      until: modbus_result.rc == 0
+
+    - name: Print test report
+      ansible.builtin.debug:
+        var: modbus_result.stdout_lines

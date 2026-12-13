@@ -4,7 +4,6 @@
   gather_facts: true
   vars:
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
-    device_dir: "{{ ot_device_build_context | default(ansible_user_dir ~ '/iiot-ot-lab/services') }}"
   tasks:
     - name: Confirm Debian Linux (no package installation)
       ansible.builtin.assert:
@@ -17,16 +16,6 @@
       ansible.builtin.command:
         argv: [docker, compose, version]
       changed_when: false
-
-    - name: Check existing device build context
-      ansible.builtin.stat:
-        path: "{{ device_dir }}/Dockerfile"
-      register: device_dockerfile
-
-    - name: Require uploaded device implementation sources
-      ansible.builtin.assert:
-        that: device_dockerfile.stat.exists
-        fail_msg: "Missing {{ device_dir }}/Dockerfile; copy the original uploaded services/ directory or set ot_device_build_context."
 
     - name: Validate OT listener bind address
       ansible.builtin.assert:
@@ -44,6 +33,6 @@
     - name: Print inspection summary
       ansible.builtin.debug:
         msg:
-          - "Build context: {{ device_dir }}"
+          - "Device image from GHCR (see versions.yml)"
           - "Modbus host bind address: {{ bind_address }}"
           - "Interfaces: {{ interfaces.stdout_lines }}"

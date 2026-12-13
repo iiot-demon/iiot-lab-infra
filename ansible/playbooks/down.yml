@@ -3,7 +3,7 @@
   hosts: ot_simulation
   gather_facts: true
   vars:
-    deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-lab-infra') }}"
+    deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
   tasks:
     - name: Check existing Compose deployment
       ansible.builtin.stat:

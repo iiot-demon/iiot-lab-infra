@@ -1,11 +1,9 @@
-# The actual device implementation (Dockerfile + Python files) is owned by
-# iiot-lab-devices, not this repo. Initially use original iiot-ot-lab/services.
+# Device implementation/image is published by iiot-lab-devices on GHCR.
+# Deploy a published image; do not build sources across repository boundaries.
 name: iiot-ot-simulation
 
 x-device: &device
-  image: ${SIMULATED_DEVICE_IMAGE:-iiot-lab/devices:local}
-  build:
-    context: ${IIOT_DEVICE_BUILD_CONTEXT:-../../iiot-ot-lab/services}
+  image: ${SIMULATED_DEVICE_IMAGE:-ghcr.io/iiot-demon/iiot-lab-devices:main}
   restart: unless-stopped
 
 services:

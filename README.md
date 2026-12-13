@@ -8,7 +8,7 @@ This repository is derived from the uploaded `iiot-ot-lab` reference project. It
 
 ## Status
 
-- **Scenario 1 — insecure:** deployable *on an existing Debian VM* once its device implementation sources are available. Four Modbus TCP endpoints can be published on a designated isolated OT interface. `demo-controller` is enabled only on request.
+- **Scenario 1 — insecure:** deployable *on an existing Debian VM* using the published device image from `iiot-lab-devices`. Four Modbus TCP endpoints can be published on a designated isolated OT interface. `demo-controller` is enabled only on request.
 - **Scenario 2 — hardened:** scenario manifest and network/security requirements are documented; real VLAN/DMZ/OT routing must be implemented and verified with `iiot-lab-gateway`. `lab.sh` deliberately refuses to claim this scenario is deployed yet.
 - **PLC control:** OpenPLC v4 starts, but the upstream Modbus master plugin and ST mapping are **not automatically configured**. For a working control-loop demonstration, start with `OT_CONTROLLER=demo`. Do not run both controllers simultaneously.
 
@@ -27,7 +27,7 @@ cp ansible/group_vars/ot_simulation.example.yml ansible/group_vars/ot_simulation
 ./lab.sh down
 ```
 
-The default device source is `/home/<debian-user>/iiot-ot-lab/services`, matching the original project. When you create `iiot-lab-devices`, point `ot_device_build_context` at that repository's directory containing the Dockerfile and `*.py` sources.
+The simulation runs the published `ghcr.io/iiot-demon/iiot-lab-devices:main` image, so Docker no longer needs filesystem permissions outside this repository. On Debian your checkout is `~/iiot-project/iiot-lab-infra`; set `ot_deploy_root` accordingly. The GHCR image must first be published successfully, and its package must be accessible. Pin by digest for a reproducible release.
 
 If you want only to validate files locally, run `./lab.sh validate` (requires Python 3 and PyYAML).
 

@@ -17,6 +17,11 @@ class ComposeContract(unittest.TestCase):
         self.assertEqual(expected, set(self.base['services']))
         self.assertEqual('172.30.88.0/24', self.base['networks']['ot']['ipam']['config'][0]['subnet'])
 
+    def test_remote_device_image_without_build_context(self):
+        image = self.base['x-device']['image']
+        self.assertIn('ghcr.io/iiot-demon/iiot-lab-devices', image)
+        self.assertNotIn('build', self.base['x-device'])
+
     def test_gateway_cloud_are_not_deployed_on_ot_vm(self):
         forbidden = {'mqtt-broker', 'mqtt-publisher', 'phone-accelerometer', 'it-cloud'}
         self.assertFalse(forbidden & set(self.base['services']))

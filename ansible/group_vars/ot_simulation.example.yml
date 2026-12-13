@@ -2,8 +2,6 @@
 # Bind all exported Modbus ports to this *single* isolated OT interface IP.
 # Keep loopback until a dedicated interface is actually connected and verified.
 ot_bind_ip: '127.0.0.1'
-# Existing uploaded project on the Debian VM (directory with Dockerfile and *.py):
-ot_device_build_context: '{{ ansible_user_dir }}/iiot-ot-lab/services'
-ot_deploy_root: '{{ ansible_user_dir }}/iiot-lab-infra'
+ot_deploy_root: '{{ ansible_user_dir }}/iiot-project/iiot-lab-infra'
 # demo = Python stand-in; openplc = real PLC ONLY after its Modbus plugin is configured.
 ot_controller: demo

@@ -1,6 +1,5 @@
 # Deployment pins. Use immutable image digests for a published/reproducible release.
 openplc_image: ghcr.io/autonomy-logic/openplc-runtime:v4.3.2
-simulated_device_image: iiot-lab/devices:local
-# Source reference is currently the uploaded working OT project.
-# Once iiot-lab-devices is published, pin its Git SHA here for auditability.
-device_source_ref: original-upload-2026-12-13
+simulated_device_image: ghcr.io/iiot-demon/iiot-lab-devices:main
+# Development tag 'main' is mutable. Pin an image digest for reproducible releases.
+device_source_ref: e560c574a71671855473d4e3424c9a9d4ebd23c5

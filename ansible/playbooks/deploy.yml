@@ -6,8 +6,7 @@
     - ../../versions.yml
   vars:
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
-    device_dir: "{{ ot_device_build_context | default(ansible_user_dir ~ '/iiot-ot-lab/services') }}"
-    deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-lab-infra') }}"
+    deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
     controller: "{{ ot_controller | default('demo') }}"
   tasks:
     - name: Validate scenario and controller selection
@@ -17,16 +16,6 @@
           - bind_address != '0.0.0.0'
           - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
         fail_msg: 'Invalid controller or OT interface. See docs/deployment.md.'
-
-    - name: Verify the device Dockerfile is present
-      ansible.builtin.stat:
-        path: "{{ device_dir }}/Dockerfile"
-      register: device_dockerfile
-
-    - name: Require real device sources, not placeholder containers
-      ansible.builtin.assert:
-        that: device_dockerfile.stat.exists
-        fail_msg: "Expected actual device sources in {{ device_dir }}"
 
     - name: Inspect legacy Compose project containers (do not disrupt existing OT lab)
       ansible.builtin.command:
@@ -78,12 +67,17 @@
         chdir: "{{ deployment_root }}/simulation"
       changed_when: false
 
+    - name: Pull published images (including optional demo controller)
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + (['--profile', 'demo'] if controller == 'demo' else []) + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'pull'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+
     - name: Start OT services (with optional stand-in controller)
       ansible.builtin.command:
-        argv: "{{ ['docker', 'compose'] + (['--profile', 'demo'] if controller == 'demo' else []) + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--build', '--remove-orphans'] }}"
+        argv: "{{ ['docker', 'compose'] + (['--profile', 'demo'] if controller == 'demo' else []) + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--remove-orphans'] }}"
         chdir: "{{ deployment_root }}/simulation"
       register: compose_up
-      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr or 'Built' in compose_up.stderr"
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr "
 
     - name: Explain OpenPLC plugin configuration boundary
       ansible.builtin.debug:

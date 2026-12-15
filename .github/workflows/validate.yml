@@ -16,3 +16,38 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Validate Compose (without starting containers)
         run: docker compose --env-file simulation/.env.example -f simulation/compose.yaml -f simulation/compose.insecure.yaml config --quiet
+      - name: Parse Ansible playbooks
+        run: |
+          pip install ansible-core
+          for playbook in ansible/playbooks/*.yml; do
+            ansible-playbook -i ansible/inventory.example.ini --syntax-check "$playbook"
+          done
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SIM_TOKEN: ephemeral-ci-token
+      OT_MQTT_HOST: ci-broker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start infrastructure using published device image
+        run: |
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml pull
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml up -d
+          docker run -d --name ci-broker --network iiot-ot-simulation_ot -v "$PWD/tests/fixtures/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2
+      - name: Verify real Modbus, console and MQTT traffic
+        run: |
+          set -e
+          for attempt in $(seq 1 10); do
+            if python3 tests/test_modbus.py --host 127.0.0.1 && curl -fsS http://127.0.0.1:8080/ >/dev/null; then break; fi
+            sleep 2
+          done
+          python3 tests/test_modbus.py --host 127.0.0.1
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/valve/truth)" = 403
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml exec -T management python -c "$(cat tests/probe_management.py)"
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml exec -T camera python -c "$(cat tests/probe_mqtt.py)"
+      - if: always()
+        run: |
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml logs --tail=50
+          docker rm -f ci-broker || true
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml down --remove-orphans

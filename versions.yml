@@ -1,4 +1,3 @@
-# Deployment pins. Use immutable image digests for a published/reproducible release.
-simulated_device_image: ghcr.io/iiot-demon/iiot-lab-devices:main
-# Development tag 'main' is mutable. Pin an image digest for reproducible releases.
-device_source_ref: 087b0141d117a37d34a138e400a9264f84516586
+# Source-specific published tag (not a digest; pin digest for immutable releases).
+simulated_device_image: ghcr.io/iiot-demon/iiot-lab-devices:sha-a3b0b6e
+device_source_ref: a3b0b6e1579c8a61aabc8564884798bf975c3875

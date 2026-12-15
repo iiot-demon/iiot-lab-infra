@@ -1,36 +1,26 @@
 # IIoT Lab Infrastructure
 
-Deployment, networking contracts, scenario orchestration and acceptance tests for the **Debian-hosted OT simulation**.
+Deploy the expanded factory simulation on an existing Debian VM. Application code and the published image belong to iiot-lab-devices. The Raspberry Pi broker/collector and cloud remain separate.
 
-This repository is derived from the uploaded `iiot-ot-lab` reference project. It deliberately **does not duplicate application implementations**. The device programs (`device.py`, `plant.py`, `demo_controller.py` and Android app) belong in `iiot-lab-devices`. MQTT, the Modbus-to-MQTT collector and Wi-Fi receiver run on the Raspberry Pi and belong in `iiot-lab-gateway`. Node-RED and Wazuh Cloud integrations belong in `iiot-lab-cloud`.
+## Scenario 1 — insecure (implemented)
 
-**Out of scope here:** Debian OS package installation, Docker Engine installation, VirtualBox/VM definitions, credentials, and Pi/cloud provisioning.
+One flat operational Docker network, four existing published Modbus ports, three MQTT publishers (camera, environment/ventilation, energy), autonomous process controller and separate researcher-only management plumbing. No VLANs, enterprise identity or secure MQTT configuration is implemented here.
 
-## Status
+## Deploy
 
-- **Scenario 1 — insecure:** deployable *on an existing Debian VM* using the published device image from `iiot-lab-devices`. Four Modbus TCP endpoints can be published on a designated isolated OT interface. `process-controller` runs by default.
-- **Scenario 2 — hardened:** scenario manifest and network/security requirements are documented; real VLAN/DMZ/OT routing must be implemented and verified with `iiot-lab-gateway`. `lab.sh` deliberately refuses to claim this scenario is deployed yet.
-- **Process control:** the autonomous Python controller reads sensors and writes actuator coils over the internal Modbus network.
-
-## First use
+Copy ansible/inventory.example.ini and ansible/group_vars/ot_simulation.example.yml to their untracked local equivalents if not already configured. Verify the Debian and Pi addresses. For the existing lab, set ot_bind_ip to 192.168.10.3, ot_mqtt_host to 192.168.10.1 and ot_mqtt_port to 1883 if those addresses are still accurate.
 
 ```bash
-# On your Arch controller, with Ansible available:
-cp ansible/inventory.example.ini ansible/inventory.ini
-# edit ansible/inventory.ini to use a real reachable Debian SSH address
-cp ansible/group_vars/ot_simulation.example.yml ansible/group_vars/ot_simulation.yml
-# set ot_bind_ip to the VM's dedicated OT-interface address (NOT the internet uplink)
-
+./lab.sh validate
 ./lab.sh preflight
 ./lab.sh deploy insecure
 ./lab.sh verify insecure
-./lab.sh down
 ```
 
-The simulation runs the published `ghcr.io/iiot-demon/iiot-lab-devices:main` image, so Docker no longer needs filesystem permissions outside this repository. On Debian your checkout is `~/iiot-project/iiot-lab-infra`; set `ot_deploy_root` accordingly. The GHCR image must first be published successfully, and its package must be accessible. Pin by digest for a reproducible release.
+Ansible generates a persistent random simulation token on Debian. It is not printed or committed. Open the console on Debian at http://127.0.0.1:8080, or use SSH forwarding from Arch. Read the token on Debian from simulation/.sim-token in the deployment directory. See [deployment guide](docs/deployment.md).
 
-If you want only to validate files locally, run `./lab.sh validate` (requires Python 3 and PyYAML).
+The Pi broker must be running for full MQTT verification, but the autonomous plant can operate without it. For deliberately disconnected experiments run verify insecure with -e ot_verify_mqtt=false (explicitly skips telemetry verification).
 
-**Security:** intentionally plaintext Modbus and deliberately exposed actuator test ports exist only for the isolated laboratory. In `ansible/group_vars/ot_simulation.yml`, `ot_bind_ip` defaults to `127.0.0.1`; change it only after confirming physical isolation. Never forward these ports to the public Internet.
+Scenario 2 remains planned and not deployable. No physical NIC, route, Pi, or cloud configuration is changed. Never expose the insecure Modbus or MQTT services to the public Internet.
 
-Read [deployment](docs/deployment.md), [architecture](docs/architecture.md), [interfaces](docs/interfaces.md), and [limitations](docs/limitations.md).
+[Architecture](docs/architecture.md) · [Interfaces](docs/interfaces.md) · [Limitations](docs/limitations.md)

@@ -10,3 +10,6 @@ services:
     ports: ['${OT_BIND_IP:-127.0.0.1}:15030:5020/tcp']
   valve:
     ports: ['${OT_BIND_IP:-127.0.0.1}:15031:5020/tcp']
+  # Experiment console is not an operational factory endpoint.
+  management:
+    ports: ['127.0.0.1:${SIM_MANAGEMENT_PORT:-8080}:8080/tcp']

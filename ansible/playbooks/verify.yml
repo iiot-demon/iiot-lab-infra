@@ -5,6 +5,8 @@
   vars:
     deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    management_port: "{{ sim_management_port | default(8080) | int }}"
+    mqtt_required: "{{ ot_verify_mqtt | default(true) | bool }}"
   tasks:
     - name: Ensure test directory exists
       ansible.builtin.file:
@@ -30,7 +32,7 @@
         that:
           - item in running_services.stdout_lines
         fail_msg: "{{ item }} is not running. Inspect docker compose logs."
-      loop: "{{ ['temperature', 'level', 'heater', 'valve', 'plant', 'process-controller'] }}"
+      loop: "{{ ['temperature', 'level', 'heater', 'valve', 'plant', 'process-controller', 'camera', 'environment', 'energy', 'management'] }}"
 
     - name: Read sensor registers and actuator coils without modifying them
       ansible.builtin.command:
@@ -40,6 +42,75 @@
       retries: 5
       delay: 2
       until: modbus_result.rc == 0
+
+    - name: Verify the loopback console is reachable
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ management_port }}/"
+        return_content: false
+        use_proxy: false
+        status_code: 200
+      register: console_result
+      retries: 5
+      delay: 2
+      until: console_result.status | default(0) == 200
+
+    - name: Verify unauthenticated experiment ground truth is rejected
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ management_port }}/api/valve/truth"
+        use_proxy: false
+        status_code: 403
+
+    - name: Verify all seven device management endpoints (read-only)
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.yaml
+          - -f
+          - compose.insecure.yaml
+          - exec
+          - -T
+          - management
+          - python
+          - -c
+          - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../tests/probe_management.py') }}"
+        chdir: "{{ deployment_root }}/simulation"
+      register: management_probe
+      changed_when: false
+      retries: 5
+      delay: 2
+      until: management_probe.rc == 0
+
+    - name: Verify fresh IoT telemetry from the Pi broker (read-only subscription)
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.yaml
+          - -f
+          - compose.insecure.yaml
+          - exec
+          - -T
+          - camera
+          - python
+          - -c
+          - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../tests/probe_mqtt.py') }}"
+        chdir: "{{ deployment_root }}/simulation"
+      register: mqtt_result
+      changed_when: false
+      when: mqtt_required | bool
+
+    - name: Report when MQTT verification explicitly skipped
+      ansible.builtin.debug:
+        msg: "Local-only verification: Pi MQTT telemetry NOT verified."
+      when: not (mqtt_required | bool)
+
+    - name: Print MQTT report
+      ansible.builtin.debug:
+        var: mqtt_result.stdout_lines
+      when: mqtt_required | bool
 
     - name: Print test report
       ansible.builtin.debug:

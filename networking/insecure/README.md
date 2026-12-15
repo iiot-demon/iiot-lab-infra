@@ -1,11 +1,7 @@
 # Scenario 1 — flat/permissive lab network
 
-Assume an existing **isolated Ethernet link** between the Debian VM and the Raspberry Pi. A VM NIC can use bridge/host-only routing, but setting up the VM is intentionally outside this repository.
+The existing dedicated Ethernet link connects Debian (documented 192.168.10.3) to Pi (192.168.10.1); verify actual addresses. Docker operational bridge 172.30.88.0/24 stays flat. Four Modbus ports are published on the configured Debian OT address; the Pi polls them. Camera, environment and energy connect outward to the Pi broker at TCP 1883 through Docker NAT. No new host MQTT listener is created.
 
-1. Configure Debian's isolated OT interface, e.g. `192.168.50.10/24` (illustrative only).
-2. Configure Raspberry Pi OT interface, e.g. `192.168.50.2/24` in `iiot-lab-gateway`.
-3. Set `ot_bind_ip` to Debian's actual isolated OT address.
-4. Compose publishes the four device ports on that interface: 15020/15021/15030/15031.
-5. The Pi's collector must use `DEBIAN_OT_IP:15020` etc. It **cannot** use Docker service names or direct `172.30.88.x` IPs from outside that Docker network.
+A second Docker bridge 172.30.89.0/24 connects experiment-only device HTTP, plant physics and management console; no VLAN tagging or hardened zone boundary. Only the console is host-published, on 127.0.0.1:8080. Device control HTTP is not host-published.
 
-This is intentionally insecure: plaintext Modbus and no protocol-level authentication. Keep the link separate from the internet and any household/campus network. No routing or blanket firewall disabling is required.
+Do not use the home/public LAN as a target for tests. No host route or firewall rewrites are done by this repository.

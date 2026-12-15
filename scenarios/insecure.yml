@@ -4,6 +4,9 @@ simulation_compose:
   - simulation/compose.yaml
   - simulation/compose.insecure.yaml
 controller: process-controller
+networks:
+  operational: 172.30.88.0/24
+  experiment_management: 172.30.89.0/24
 exposure:
   transport: modbus-tcp
   bind_interface: isolated_ot_only
@@ -12,8 +15,17 @@ exposure:
     level: 15021
     heater: 15030
     valve: 15031
+mqtt:
+  broker_default: '192.168.10.1:1883'
+  publishers: [camera, environment, energy]
+  topic_prefix: factory/ot/
+management:
+  bind: '127.0.0.1'
+  port: 8080
+  authentication: persistent_sim_token
 assumptions:
   - no_vlan_segmentation
   - no_modbus_authentication_or_encryption
+  - anonymous_plaintext_mqtt
   - gateway_broker_managed_separately
   - no_public_routing_to_ot

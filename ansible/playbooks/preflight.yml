@@ -4,6 +4,8 @@
   gather_facts: true
   vars:
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    mqtt_host: "{{ ot_mqtt_host | default('192.168.10.1') }}"
+    mqtt_port: "{{ ot_mqtt_port | default(1883) | int }}"
   tasks:
     - name: Confirm Debian Linux (no package installation)
       ansible.builtin.assert:
@@ -24,6 +26,15 @@
           - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
         fail_msg: "ot_bind_ip must be 127.0.0.1 or an actual IPv4 address assigned to this VM; never 0.0.0.0."
 
+    - name: Probe existing Pi MQTT listener (non-blocking prerequisite report)
+      ansible.builtin.wait_for:
+        host: "{{ mqtt_host }}"
+        port: "{{ mqtt_port }}"
+        state: started
+        timeout: 4
+      register: mqtt_probe
+      ignore_errors: true
+
     - name: Describe selected interfaces and routes
       ansible.builtin.command:
         argv: [ip, -brief, address]
@@ -35,4 +46,5 @@
         msg:
           - "Device image from GHCR (see versions.yml)"
           - "Modbus host bind address: {{ bind_address }}"
+          - "Pi MQTT {{ mqtt_host }}:{{ mqtt_port }} reachable: {{ not (mqtt_probe.failed | default(false)) }}"
           - "Interfaces: {{ interfaces.stdout_lines }}"

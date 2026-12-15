@@ -14,3 +14,5 @@ __pycache__/
 results/
 *.pcap
 .DS_Store
+
+simulation/.sim-token

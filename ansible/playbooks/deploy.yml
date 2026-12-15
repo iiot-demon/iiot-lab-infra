@@ -7,11 +7,223 @@
   vars:
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
     deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
+    mqtt_host: "{{ ot_mqtt_host | default('192.168.10.1') }}"
+    mqtt_port: "{{ ot_mqtt_port | default(1883) | int }}"
+    management_port: "{{ sim_management_port | default(8080) | int }}"
   tasks:
     - name: Validate isolated OT interface
       ansible.builtin.assert:
         that:
           - bind_address != '0.0.0.0'
+          - mqtt_host is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*
+          - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
+        fail_msg: 'Invalid OT interface. See docs/deployment.md.'
+
+    - name: Inspect legacy Compose project containers (do not disrupt existing OT lab)
+      ansible.builtin.command:
+        argv: [docker, ps, --filter, label=com.docker.compose.project=iiot-ot-lab, --quiet]
+      register: legacy_containers
+      changed_when: false
+
+    - name: Refuse competing simulation deployments
+      ansible.builtin.assert:
+        that: legacy_containers.stdout | trim == ''
+        fail_msg: >-
+          Original project iiot-ot-lab still has running containers.
+          Stop it intentionally with 'docker compose down' from its original directory
+          (without -v) before deploying the migrated simulation.
+          This playbook will not stop or overwrite it automatically.
+
+    - name: Create simulation directory
+      ansible.builtin.file:
+        path: "{{ deployment_root }}/simulation"
+        state: directory
+        mode: '0755'
+
+    - name: Copy simulation compose files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../simulation/{{ item }}"
+        dest: "{{ deployment_root }}/simulation/{{ item }}"
+        mode: '0644'
+      loop:
+        - compose.yaml
+        - compose.insecure.yaml
+
+    - name: Create persistent private simulation token on Debian if absent
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import os, secrets, sys
+            try:
+                fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                print("existing")
+            else:
+                with os.fdopen(fd, "w") as stream:
+                    stream.write(secrets.token_hex(32) + "\n")
+                print("created")
+          - "{{ deployment_root }}/simulation/.sim-token"
+      register: token_created
+      changed_when: token_created.stdout == 'created'
+
+    - name: Ensure private token permissions
+      ansible.builtin.file:
+        path: "{{ deployment_root }}/simulation/.sim-token"
+        mode: '0600'
+
+    - name: Read persistent simulation token
+      ansible.builtin.slurp:
+        src: "{{ deployment_root }}/simulation/.sim-token"
+      register: simulation_token
+      no_log: true
+
+    - name: Validate token format
+      ansible.builtin.assert:
+        that: (simulation_token.content | b64decode | trim) is match('^[0-9a-f]{64}
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/simulation.env.j2"
+        dest: "{{ deployment_root }}/simulation/.env"
+        mode: '0600'
+      no_log: true
+      diff: false
+
+    - name: Validate effective Compose configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.yaml
+          - -f
+          - compose.insecure.yaml
+          - config
+          - --quiet
+        chdir: "{{ deployment_root }}/simulation"
+      changed_when: false
+
+    - name: Pull published simulation image
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'pull'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+
+    - name: Start OT services, IoT publishers and experiment console
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--remove-orphans'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr "
+
+)
+          - mqtt_port | int >= 1 and mqtt_port | int <= 65535
+          - management_port | int >= 1 and management_port | int <= 65535
+          - management_port | int not in [15020, 15021, 15030, 15031]
+          - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
+        fail_msg: 'Invalid OT interface. See docs/deployment.md.'
+
+    - name: Inspect legacy Compose project containers (do not disrupt existing OT lab)
+      ansible.builtin.command:
+        argv: [docker, ps, --filter, label=com.docker.compose.project=iiot-ot-lab, --quiet]
+      register: legacy_containers
+      changed_when: false
+
+    - name: Refuse competing simulation deployments
+      ansible.builtin.assert:
+        that: legacy_containers.stdout | trim == ''
+        fail_msg: >-
+          Original project iiot-ot-lab still has running containers.
+          Stop it intentionally with 'docker compose down' from its original directory
+          (without -v) before deploying the migrated simulation.
+          This playbook will not stop or overwrite it automatically.
+
+    - name: Create simulation directory
+      ansible.builtin.file:
+        path: "{{ deployment_root }}/simulation"
+        state: directory
+        mode: '0755'
+
+    - name: Copy simulation compose files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../simulation/{{ item }}"
+        dest: "{{ deployment_root }}/simulation/{{ item }}"
+        mode: '0644'
+      loop:
+        - compose.yaml
+        - compose.insecure.yaml
+
+    - name: Generate the scenario-specific Compose variables
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/simulation.env.j2"
+        dest: "{{ deployment_root }}/simulation/.env"
+        mode: '0600'
+
+    - name: Validate effective Compose configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.yaml
+          - -f
+          - compose.insecure.yaml
+          - config
+          - --quiet
+        chdir: "{{ deployment_root }}/simulation"
+      changed_when: false
+
+    - name: Pull published simulation image
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'pull'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+
+    - name: Start OT services and autonomous process controller
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--remove-orphans'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr "
+
+)
+        fail_msg: 'Invalid .sim-token. See deployment guide for rotation.'
+      no_log: true
+
+    - name: Generate the scenario-specific Compose variables
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/simulation.env.j2"
+        dest: "{{ deployment_root }}/simulation/.env"
+        mode: '0600'
+
+    - name: Validate effective Compose configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.yaml
+          - -f
+          - compose.insecure.yaml
+          - config
+          - --quiet
+        chdir: "{{ deployment_root }}/simulation"
+      changed_when: false
+
+    - name: Pull published simulation image
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'pull'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+
+    - name: Start OT services and autonomous process controller
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--remove-orphans'] }}"
+        chdir: "{{ deployment_root }}/simulation"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr "
+
+)
+          - mqtt_port | int >= 1 and mqtt_port | int <= 65535
+          - management_port | int >= 1 and management_port | int <= 65535
+          - management_port | int not in [15020, 15021, 15030, 15031]
           - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
         fail_msg: 'Invalid OT interface. See docs/deployment.md.'
 

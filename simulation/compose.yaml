@@ -1,59 +1,141 @@
-# Device implementation/image is published by iiot-lab-devices on GHCR.
-# Deploy a published image; do not build sources across repository boundaries.
+# Insecure baseline: flat operational network, private experiment plumbing.
+# No broker, cloud stack or cross-repository build context.
 name: iiot-ot-simulation
 
 x-device: &device
-  image: ${SIMULATED_DEVICE_IMAGE:-ghcr.io/iiot-demon/iiot-lab-devices:main}
+  image: ${SIMULATED_DEVICE_IMAGE:-ghcr.io/iiot-demon/iiot-lab-devices:sha-a3b0b6e}
   restart: unless-stopped
+
+x-management: &management
+  SIM_TOKEN: ${SIM_TOKEN:?configure a private simulation token}
+  SIM_HOST_SUFFIX: -mgmt
+
+x-iot: &iot
+  <<: *management
+  MQTT_HOST: ${OT_MQTT_HOST:-192.168.10.1}
+  MQTT_PORT: "${OT_MQTT_PORT:-1883}"
 
 services:
   temperature:
     <<: *device
-    command: ['python', 'device.py', '--kind', 'sensor', '--name', 'temperature', '--initial', '20']
+    command: ["python","device.py","--kind","sensor","--name","temperature","--initial","20"]
+    environment:
+      <<: *management
+      SIM_HTTP_BIND: 172.30.89.20
     networks:
       ot:
         ipv4_address: 172.30.88.20
         mac_address: '02:42:ac:1e:58:14'
+      management:
+        ipv4_address: 172.30.89.20
+        aliases: [temperature-mgmt]
 
   level:
     <<: *device
-    command: ['python', 'device.py', '--kind', 'sensor', '--name', 'level', '--initial', '30']
+    command: ["python","device.py","--kind","sensor","--name","level","--initial","30"]
+    environment:
+      <<: *management
+      SIM_HTTP_BIND: 172.30.89.21
     networks:
       ot:
         ipv4_address: 172.30.88.21
         mac_address: '02:42:ac:1e:58:15'
+      management:
+        ipv4_address: 172.30.89.21
+        aliases: [level-mgmt]
 
   heater:
     <<: *device
-    command: ['python', 'device.py', '--kind', 'actuator', '--name', 'heater']
+    command: ["python","device.py","--kind","actuator","--name","heater"]
+    environment:
+      <<: *management
+      SIM_HTTP_BIND: 172.30.89.30
     networks:
       ot:
         ipv4_address: 172.30.88.30
         mac_address: '02:42:ac:1e:58:1e'
+      management:
+        ipv4_address: 172.30.89.30
+        aliases: [heater-mgmt]
 
   valve:
     <<: *device
-    command: ['python', 'device.py', '--kind', 'actuator', '--name', 'valve']
+    command: ["python","device.py","--kind","actuator","--name","valve"]
+    environment:
+      <<: *management
+      SIM_HTTP_BIND: 172.30.89.31
     networks:
       ot:
         ipv4_address: 172.30.88.31
         mac_address: '02:42:ac:1e:58:1f'
+      management:
+        ipv4_address: 172.30.89.31
+        aliases: [valve-mgmt]
+
+  camera:
+    <<: *device
+    command: ["python","iot_device.py","camera"]
+    environment:
+      <<: *iot
+      SIM_HTTP_BIND: 172.30.89.50
+    networks:
+      ot:
+        ipv4_address: 172.30.88.50
+        mac_address: '02:42:ac:1e:58:32'
+      management:
+        ipv4_address: 172.30.89.50
+        aliases: [camera-mgmt]
+
+  environment:
+    <<: *device
+    command: ["python","iot_device.py","environment"]
+    environment:
+      <<: *iot
+      SIM_HTTP_BIND: 172.30.89.51
+    networks:
+      ot:
+        ipv4_address: 172.30.88.51
+        mac_address: '02:42:ac:1e:58:33'
+      management:
+        ipv4_address: 172.30.89.51
+        aliases: [environment-mgmt]
+
+  energy:
+    <<: *device
+    command: ["python","iot_device.py","energy"]
+    environment:
+      <<: *iot
+      SIM_HTTP_BIND: 172.30.89.52
+    networks:
+      ot:
+        ipv4_address: 172.30.88.52
+        mac_address: '02:42:ac:1e:58:34'
+      management:
+        ipv4_address: 172.30.89.52
+        aliases: [energy-mgmt]
 
   plant:
     <<: *device
     command: ['python', 'plant.py', '--step', '0.5']
+    environment: *management
     depends_on: [temperature, level, heater, valve]
     networks:
-      ot:
-        ipv4_address: 172.30.88.40
-        mac_address: '02:42:ac:1e:58:28'
+      management:
+        ipv4_address: 172.30.89.40
 
-  # Autonomous local feedback controller.
   process-controller:
     <<: *device
     command: ['python', 'demo_controller.py']
     depends_on: [temperature, level, heater, valve, plant]
     networks: [ot]
+
+  management:
+    <<: *device
+    command: ['python', 'management.py']
+    environment:
+      <<: *management
+      MANAGEMENT_BIND: '0.0.0.0'
+    networks: [management]
 
 networks:
   ot:
@@ -61,4 +143,8 @@ networks:
     ipam:
       config:
         - subnet: 172.30.88.0/24
-
+  management:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.89.0/24

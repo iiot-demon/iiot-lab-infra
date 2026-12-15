@@ -1,9 +1,10 @@
-# Scope, implementation status and limitations
+# Scope and limitations
 
-- This repository configures no Debian packages, VM resources, VirtualBox NICs, physical switches, Pi Wi-Fi AP or cloud services.
-- Scenario 1 pulls the Python simulation image published by `iiot-lab-devices` on GHCR. Availability depends on a successful image build and package visibility/access. The `main` tag is mutable; pin a digest for reproducible experiments.
-- Static code validation does not establish that the real Debian VM, network routes, Modbus client, or Raspberry Pi are functioning.
-- Process control is a Python feedback loop for simulation, not safety-certified automation.
-- Scenario 2 is a documented target, not a currently enforced DMZ/VLAN/IDS deployment.
-- No redundancy, A/B OTA update, or automatic OS rollback is implemented. Gateway/cloud failure must not stop autonomous process control, but monitoring can be interrupted.
-- Insecure services are intended only for a dedicated isolated lab. Do not connect this demonstration to a production OT network.
+- Existing Debian VM, physical link and Pi broker are prerequisites. No host routing, VM creation, Wi-Fi, firewall or cloud changes.
+- Scenario 1 is deliberately flat and permissive. Modbus and MQTT are plaintext; keep the lab isolated. No public exposure.
+- Separate simulation management plumbing and bearer token protect researcher ground truth from ordinary operation by design; Docker bridges are not hardened security boundaries, and the token is visible to privileged Docker users.
+- Published device image uses a source-specific tag (not immutable digest). GHCR access is required.
+- Local production runs without cloud or broker, but QoS 0 messages can be lost when disconnected. Full verification requires fresh telemetry and synchronized clocks.
+- Camera sends simulated analytics metadata, not video. Physics is educational, not calibrated or safety certified.
+- Secure scenario is planned only. No VLAN/DMZ/IDS or centralized authentication is deployed.
+- CI tests a disposable broker; it does not prove that the real Debian/Pi link works.

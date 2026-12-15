@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Orchestrates ONLY the Debian OT simulation. It never mutates the Pi or cloud.
+# Orchestrates Debian OT simulation and explicitly requested Pi-local lifecycle actions.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,6 +13,8 @@ Usage:
   ./lab.sh deploy insecure
   ./lab.sh verify insecure
   ./lab.sh down
+  ./lab.sh gateway app|base|ovs verify|up|down
+  ./lab.sh gateway base down --confirm-network-down
 
 Set ANSIBLE_INVENTORY to override the local inventory path.
 Copy ansible/inventory.example.ini to ansible/inventory.ini and edit it first.
@@ -38,8 +40,10 @@ scenario_guard() {
 
 cmd="${1:-}"
 case "$cmd" in
+  gateway) shift; exec bash "$ROOT/scripts/gateway-client.sh" "$@" ;;
   validate)
     bash -n "$ROOT/lab.sh"
+    bash -n "$ROOT/scripts/gateway-client.sh"
     python3 -m unittest discover -s "$ROOT/tests" -p 'test_*.py' -v
     if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
       docker compose --env-file "$ROOT/simulation/.env.example" -f "$ROOT/simulation/compose.yaml" -f "$ROOT/simulation/compose.insecure.yaml" config --quiet

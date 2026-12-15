@@ -24,3 +24,7 @@ The Pi broker must be running for full MQTT verification, but the autonomous pla
 Scenario 2 remains planned and not deployable. No physical NIC, route, Pi, or cloud configuration is changed. Never expose the insecure Modbus or MQTT services to the public Internet.
 
 [Architecture](docs/architecture.md) · [Interfaces](docs/interfaces.md) · [Limitations](docs/limitations.md)
+
+## Raspberry Pi gateway orchestration
+
+The gateway repository now runs directly on the Pi. Debian can invoke its local Ansible lifecycle over SSH using `./lab.sh gateway app|base|ovs verify|up|down`. See [gateway client](docs/gateway-client.md) for SSH setup and guarded network changes. Simulation commands remain independent.

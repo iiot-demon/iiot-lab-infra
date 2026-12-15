@@ -7,15 +7,13 @@
   vars:
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
     deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
-    controller: "{{ ot_controller | default('demo') }}"
   tasks:
-    - name: Validate scenario and controller selection
+    - name: Validate isolated OT interface
       ansible.builtin.assert:
         that:
-          - controller in ['demo', 'openplc']
           - bind_address != '0.0.0.0'
           - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
-        fail_msg: 'Invalid controller or OT interface. See docs/deployment.md.'
+        fail_msg: 'Invalid OT interface. See docs/deployment.md.'
 
     - name: Inspect legacy Compose project containers (do not disrupt existing OT lab)
       ansible.builtin.command:
@@ -23,7 +21,7 @@
       register: legacy_containers
       changed_when: false
 
-    - name: Refuse competing OpenPLC/simulation deployments
+    - name: Refuse competing simulation deployments
       ansible.builtin.assert:
         that: legacy_containers.stdout | trim == ''
         fail_msg: >-
@@ -67,20 +65,15 @@
         chdir: "{{ deployment_root }}/simulation"
       changed_when: false
 
-    - name: Pull published images (including optional demo controller)
+    - name: Pull published simulation image
       ansible.builtin.command:
-        argv: "{{ ['docker', 'compose'] + (['--profile', 'demo'] if controller == 'demo' else []) + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'pull'] }}"
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'pull'] }}"
         chdir: "{{ deployment_root }}/simulation"
 
-    - name: Start OT services (with optional stand-in controller)
+    - name: Start OT services and autonomous process controller
       ansible.builtin.command:
-        argv: "{{ ['docker', 'compose'] + (['--profile', 'demo'] if controller == 'demo' else []) + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--remove-orphans'] }}"
+        argv: "{{ ['docker', 'compose'] + ['-f', 'compose.yaml', '-f', 'compose.insecure.yaml', 'up', '--detach', '--remove-orphans'] }}"
         chdir: "{{ deployment_root }}/simulation"
       register: compose_up
       changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr "
 
-    - name: Explain OpenPLC plugin configuration boundary
-      ansible.builtin.debug:
-        msg: >-
-          OpenPLC starts but its Modbus master plugin/ST mapping is not configured by this repository.
-          Selected controller={{ controller }}; demo-controller must be stopped before activating real PLC control.

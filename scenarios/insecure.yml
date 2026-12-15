@@ -3,7 +3,7 @@ status: deployable_with_prerequisites
 simulation_compose:
   - simulation/compose.yaml
   - simulation/compose.insecure.yaml
-controller_default: demo
+controller: process-controller
 exposure:
   transport: modbus-tcp
   bind_interface: isolated_ot_only

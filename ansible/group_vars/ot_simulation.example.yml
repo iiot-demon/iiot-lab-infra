@@ -3,5 +3,3 @@
 # Keep loopback until a dedicated interface is actually connected and verified.
 ot_bind_ip: '127.0.0.1'
 ot_deploy_root: '{{ ansible_user_dir }}/iiot-project/iiot-lab-infra'
-# demo = Python stand-in; openplc = real PLC ONLY after its Modbus plugin is configured.
-ot_controller: demo

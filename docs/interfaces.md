@@ -13,11 +13,10 @@ Modbus Unit ID = 1 (as used in the original Python device clients).
 
 **Warning:** host ports **15030 and 15031 permit state-changing Modbus requests** in the insecure lab. Tests here are read-only; only run the lab on a disconnected/isolated network.
 
-## PLC and physics
+## Process control and physics
 
-- OpenPLC Editor/runtime API: `https://127.0.0.1:8443` on Debian; not a Modbus endpoint.
 - The plant reads actuator coils and changes temperature/level through an **internal, container-only** HTTP endpoint (`POST /value` on port 8000). Do not publish HTTP port 8000 to the host.
-- The optional demo controller sets heater ON below 45 °C and OFF above 50 °C, valve ON below 30% and OFF above 70%; at low water level the heater is inhibited. This is an example, not a safety-certified control program.
+- The Python process controller sets heater ON below 45 °C and OFF above 50 °C, valve ON below 30% and OFF above 70%; at low water level the heater is inhibited. This is an example, not a safety-certified control program.
 
 ## Pi/cloud responsibilities
 

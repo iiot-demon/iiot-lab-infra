@@ -2,15 +2,15 @@
 
 Deployment, networking contracts, scenario orchestration and acceptance tests for the **Debian-hosted OT simulation**.
 
-This repository is derived from the uploaded `iiot-ot-lab` reference project. It deliberately **does not duplicate application implementations**. The device programs (`device.py`, `plant.py`, `demo_controller.py`, PLC ST program and Android app) belong in `iiot-lab-devices`. MQTT, the Modbus-to-MQTT collector and Wi-Fi receiver run on the Raspberry Pi and belong in `iiot-lab-gateway`. Node-RED and Wazuh Cloud integrations belong in `iiot-lab-cloud`.
+This repository is derived from the uploaded `iiot-ot-lab` reference project. It deliberately **does not duplicate application implementations**. The device programs (`device.py`, `plant.py`, `demo_controller.py` and Android app) belong in `iiot-lab-devices`. MQTT, the Modbus-to-MQTT collector and Wi-Fi receiver run on the Raspberry Pi and belong in `iiot-lab-gateway`. Node-RED and Wazuh Cloud integrations belong in `iiot-lab-cloud`.
 
 **Out of scope here:** Debian OS package installation, Docker Engine installation, VirtualBox/VM definitions, credentials, and Pi/cloud provisioning.
 
 ## Status
 
-- **Scenario 1 — insecure:** deployable *on an existing Debian VM* using the published device image from `iiot-lab-devices`. Four Modbus TCP endpoints can be published on a designated isolated OT interface. `demo-controller` is enabled only on request.
+- **Scenario 1 — insecure:** deployable *on an existing Debian VM* using the published device image from `iiot-lab-devices`. Four Modbus TCP endpoints can be published on a designated isolated OT interface. `process-controller` runs by default.
 - **Scenario 2 — hardened:** scenario manifest and network/security requirements are documented; real VLAN/DMZ/OT routing must be implemented and verified with `iiot-lab-gateway`. `lab.sh` deliberately refuses to claim this scenario is deployed yet.
-- **PLC control:** OpenPLC v4 starts, but the upstream Modbus master plugin and ST mapping are **not automatically configured**. For a working control-loop demonstration, start with `OT_CONTROLLER=demo`. Do not run both controllers simultaneously.
+- **Process control:** the autonomous Python controller reads sensors and writes actuator coils over the internal Modbus network.
 
 ## First use
 

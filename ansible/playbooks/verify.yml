@@ -5,7 +5,6 @@
   vars:
     deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
     bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
-    controller: "{{ ot_controller | default('demo') }}"
   tasks:
     - name: Ensure test directory exists
       ansible.builtin.file:
@@ -31,7 +30,7 @@
         that:
           - item in running_services.stdout_lines
         fail_msg: "{{ item }} is not running. Inspect docker compose logs."
-      loop: "{{ ['openplc', 'temperature', 'level', 'heater', 'valve', 'plant'] + (['demo-controller'] if controller == 'demo' else []) }}"
+      loop: "{{ ['temperature', 'level', 'heater', 'valve', 'plant', 'process-controller'] }}"
 
     - name: Read sensor registers and actuator coils without modifying them
       ansible.builtin.command:

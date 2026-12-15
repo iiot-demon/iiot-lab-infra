@@ -12,6 +12,6 @@
 
     - name: Stop the simulation (no volume deletion)
       ansible.builtin.command:
-        argv: [docker, compose, --profile, demo, -f, compose.yaml, -f, compose.insecure.yaml, down, --remove-orphans]
+        argv: [docker, compose, -f, compose.yaml, -f, compose.insecure.yaml, down, --remove-orphans]
         chdir: "{{ deployment_root }}/simulation"
       when: compose_file.stat.exists

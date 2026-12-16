@@ -48,7 +48,8 @@ jobs:
           sudo ip netns exec iiot-probe ip link set iiot-ci-peer up
           sudo ip netns exec iiot-probe ip link set lo up
           sudo ip netns exec iiot-probe ip route add 172.30.88.0/24 via 192.168.10.3
-          sudo ip netns exec iiot-probe mosquitto -c "$PWD/tests/fixtures/mosquitto.conf" -d
+          sudo install -m 0644 tests/fixtures/mosquitto.conf /etc/mosquitto/iiot-ci.conf
+          sudo ip netns exec iiot-probe mosquitto -c /etc/mosquitto/iiot-ci.conf -d
           sed 's/{{ routed_interface.stdout | trim }}/iiot-ci-host/g' ansible/templates/ot-guard.nft.j2 | sudo nft -f -
           sudo python3 networking/ovs/manager.py up
       - name: Start simulation and attach OVS
@@ -92,7 +93,8 @@ jobs:
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml logs --tail=50
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml down --remove-orphans
           sudo python3 networking/ovs/manager.py down --confirm-network-down
-          sudo nft delete table inet iiot_ot_guard
-          sudo ip netns pids iiot-probe | xargs -r sudo kill
+          sudo nft delete table inet iiot_ot_guard || true
+          sudo ip netns pids iiot-probe | xargs -r sudo kill || true
+          sudo rm -f /etc/mosquitto/iiot-ci.conf
           sudo ip netns del iiot-probe || true
           sudo ip link del iiot-ci-host || true

@@ -25,7 +25,7 @@
           - bind_address == '192.168.10.3'
           - bind_address in ansible_facts['all_ipv4_addresses']
 
-    - name: Validate routed Docker and Debian prerequisites
+    - name: Validate OVS host prerequisites (OVS installed by networking up)
       ansible.builtin.script: "{{ playbook_dir }}/../../scripts/check-routed-host.py"
       args:
         executable: python3

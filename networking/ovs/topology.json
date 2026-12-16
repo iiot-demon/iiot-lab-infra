@@ -1,0 +1,48 @@
+{
+  "project": "iiot-ot-simulation",
+  "bridge": "ovs-ot",
+  "gateway": "172.30.88.1/24",
+  "transit": "192.168.10.0/24",
+  "devices": {
+    "temperature": {
+      "ip": "172.30.88.20/24",
+      "mac": "02:42:ac:1e:58:14",
+      "port": "iiot-ot20"
+    },
+    "level": {
+      "ip": "172.30.88.21/24",
+      "mac": "02:42:ac:1e:58:15",
+      "port": "iiot-ot21"
+    },
+    "heater": {
+      "ip": "172.30.88.30/24",
+      "mac": "02:42:ac:1e:58:1e",
+      "port": "iiot-ot30"
+    },
+    "valve": {
+      "ip": "172.30.88.31/24",
+      "mac": "02:42:ac:1e:58:1f",
+      "port": "iiot-ot31"
+    },
+    "process-controller": {
+      "ip": "172.30.88.40/24",
+      "mac": "02:42:ac:1e:58:28",
+      "port": "iiot-ot40"
+    },
+    "camera": {
+      "ip": "172.30.88.50/24",
+      "mac": "02:42:ac:1e:58:32",
+      "port": "iiot-ot50"
+    },
+    "environment": {
+      "ip": "172.30.88.51/24",
+      "mac": "02:42:ac:1e:58:33",
+      "port": "iiot-ot51"
+    },
+    "energy": {
+      "ip": "172.30.88.52/24",
+      "mac": "02:42:ac:1e:58:34",
+      "port": "iiot-ot52"
+    }
+  }
+}

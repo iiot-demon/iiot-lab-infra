@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile IIoT OVS container network namespaces
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=5s
+AccuracySec=1s
+Unit=iiot-ovs-reconcile.service
+
+[Install]
+WantedBy=timers.target

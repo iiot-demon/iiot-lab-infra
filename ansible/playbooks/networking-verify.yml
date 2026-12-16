@@ -1,0 +1,21 @@
+---
+- name: Verify Debian OVS infrastructure without mutation
+  hosts: ot_simulation
+  gather_facts: false
+  tasks:
+    - name: Verify reconciliation timer active
+      become: true
+      ansible.builtin.command:
+        argv: [systemctl, is-active, iiot-ovs-reconcile.timer]
+      changed_when: false
+
+    - name: Verify bridge, forwarding and running attachments
+      become: true
+      ansible.builtin.command:
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, verify]
+      register: report
+      changed_when: false
+
+    - name: Report actual state
+      ansible.builtin.debug:
+        var: report.stdout_lines

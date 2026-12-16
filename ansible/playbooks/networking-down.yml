@@ -1,0 +1,37 @@
+---
+- name: Tear down only the lab-owned OVS operational network
+  hosts: ot_simulation
+  gather_facts: false
+  tasks:
+    - name: Require explicit consent
+      ansible.builtin.assert:
+        that: iiot_confirm_network_down | default(false) | bool
+
+    - name: Refuse teardown while simulation services run
+      ansible.builtin.command:
+        argv: [docker, ps, --filter, label=com.docker.compose.project=iiot-ot-simulation, -q]
+      register: running
+      changed_when: false
+
+    - name: Require stopped applications
+      ansible.builtin.assert:
+        that: running.stdout | trim == ''
+        fail_msg: "Run ./lab.sh down before networking down."
+
+    - name: Stop and disable restart reconciliation
+      become: true
+      ansible.builtin.systemd_service:
+        name: iiot-ovs-reconcile.timer
+        state: stopped
+        enabled: false
+
+    - name: Remove only lab-owned bridge and forwarding chain
+      become: true
+      ansible.builtin.command:
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, down, --confirm-network-down]
+      register: ovs_down
+      changed_when: "'[CHANGED]' in ovs_down.stdout"
+
+    - name: Report teardown
+      ansible.builtin.debug:
+        var: ovs_down.stdout_lines

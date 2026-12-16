@@ -15,3 +15,24 @@
         argv: [docker, compose, -f, compose.yaml, -f, compose.insecure.yaml, down, --remove-orphans]
         chdir: "{{ deployment_root }}/simulation"
       when: compose_file.stat.exists
+
+    - name: Check installed OVS manager
+      ansible.builtin.stat:
+        path: /usr/local/lib/iiot-ovs/manager.py
+      register: ovs_manager
+
+    - name: Check whether reconciliation is enabled
+      ansible.builtin.command:
+        argv: [systemctl, is-active, iiot-ovs-reconcile.timer]
+      register: ovs_timer
+      changed_when: false
+      failed_when: false
+      when: ovs_manager.stat.exists
+
+    - name: Reconcile stale ports after application shutdown
+      become: true
+      ansible.builtin.command:
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, reconcile]
+      register: cleanup
+      changed_when: "'[CHANGED]' in cleanup.stdout"
+      when: ovs_manager.stat.exists and ovs_timer.rc | default(1) == 0

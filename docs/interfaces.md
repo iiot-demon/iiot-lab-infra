@@ -1,8 +1,8 @@
 # Interface contract (from uploaded OT source)
 
-## Internal Docker ports and names
+## OVS operational addresses and names
 
-| Device | Docker DNS | Internal Modbus | Read/write | Routed endpoint |
+| Device | Controller host alias | Internal Modbus | Read/write | OVS routed endpoint |
 |---|---|---:|---|---:|
 | Temperature | `temperature` | 5020 | FC04 input register 0, signed int16 / 100 °C | 172.30.88.20:5020 |
 | Level | `level` | 5020 | FC04 input register 0, signed int16 / 100 % | 172.30.88.21:5020 |
@@ -20,7 +20,7 @@ Modbus Unit ID = 1 (as used in the original Python device clients).
 
 ## Pi/cloud responsibilities
 
-- The Pi collector reads the four routed device IPs directly via Debian; register contracts remain unchanged.
+- The Pi collector reads the four OVS device IPs directly via Debian; register contracts remain unchanged.
 - The Android phone connects by **Wi-Fi** to the Pi hotspot and sends accelerometer UDP to the Pi (not to this Debian Compose stack).
 - Mosquitto and Node-RED are intentionally absent from this Compose file; these live in the gateway and cloud repositories.
 

@@ -1,0 +1,115 @@
+---
+- name: Provision flat OVS operational network
+  hosts: ot_simulation
+  gather_facts: true
+  tasks:
+    - name: Require Debian
+      ansible.builtin.assert:
+        that: ansible_facts.distribution == 'Debian'
+
+    - name: Validate dedicated OT transit and Docker prerequisites
+      ansible.builtin.script: "{{ playbook_dir }}/../../scripts/check-routed-host.py"
+      args:
+        executable: python3
+      register: routed_interface
+      changed_when: false
+
+    - name: Inspect legacy operational Docker network
+      ansible.builtin.command:
+        argv: [docker, network, ls, --filter, name=iiot-ot-simulation_ot, --format, "{% raw %}{{.Name}}{% endraw %}"]
+      register: legacy_network
+      changed_when: false
+
+    - name: Refuse legacy operational network
+      ansible.builtin.assert:
+        that: "'iiot-ot-simulation_ot' not in legacy_network.stdout_lines"
+        fail_msg: "Stop the old simulation using its old checkout and remove the old Docker OT network before migrating."
+
+    - name: Install networking utilities without launching default nftables policies
+      become: true
+      ansible.builtin.apt:
+        name: [openvswitch-switch, iproute2, iptables, nftables, util-linux, python3]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        policy_rc_d: 101
+
+    - name: Start OVS
+      become: true
+      ansible.builtin.systemd_service:
+        name: openvswitch-switch
+        state: started
+        enabled: true
+
+    - name: Stop existing reconciliation timer before updating root-owned code
+      become: true
+      ansible.builtin.command:
+        argv: [systemctl, stop, iiot-ovs-reconcile.timer]
+      register: stopped
+      changed_when: false
+      failed_when: stopped.rc != 0 and 'not loaded' not in stopped.stderr and 'not found' not in stopped.stderr
+
+    - name: Install protected manager directory
+      become: true
+      ansible.builtin.file:
+        path: /usr/local/lib/iiot-ovs
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install root-owned manager and topology
+      become: true
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../networking/ovs/{{ item }}"
+        dest: "/usr/local/lib/iiot-ovs/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [manager.py, topology.json]
+
+    - name: Install nftables exposure guard
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/ot-guard.nft.j2"
+        dest: /etc/iiot-ot-guard.nft
+        owner: root
+        group: root
+        mode: '0644'
+        validate: /usr/sbin/nft -c -f %s
+
+    - name: Install guard and reconciliation systemd units
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [iiot-ot-guard.service, iiot-ovs-reconcile.service, iiot-ovs-reconcile.timer]
+
+    - name: Activate exposure guard
+      become: true
+      ansible.builtin.systemd_service:
+        name: iiot-ot-guard.service
+        state: restarted
+        enabled: true
+        daemon_reload: true
+
+    - name: Establish OVS bridge and reconcile any existing devices
+      become: true
+      ansible.builtin.command:
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, up]
+      register: ovs_up
+      changed_when: "'[CHANGED]' in ovs_up.stdout"
+
+    - name: Enable restart reconciliation
+      become: true
+      ansible.builtin.systemd_service:
+        name: iiot-ovs-reconcile.timer
+        state: started
+        enabled: true
+
+    - name: Report OVS configuration
+      ansible.builtin.debug:
+        var: ovs_up.stdout_lines

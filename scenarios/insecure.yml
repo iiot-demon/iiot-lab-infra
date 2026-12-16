@@ -6,10 +6,12 @@ simulation_compose:
 controller: process-controller
 networks:
   operational: 172.30.88.0/24
+  switch: ovs-ot
+  topology: networking/ovs/topology.json
   experiment_management: 172.30.89.0/24
 exposure:
   transport: modbus-tcp
-  mode: routed_ipv4
+  mode: ovs_routed_ipv4
   next_hop: 192.168.10.3
   endpoints:
     temperature: '172.30.88.20:5020'

@@ -13,12 +13,14 @@ Usage:
   ./lab.sh deploy insecure
   ./lab.sh verify insecure
   ./lab.sh down
+  ./lab.sh networking up|verify|down insecure
+  ./lab.sh networking down insecure --confirm-network-down
   ./lab.sh gateway app|base|ovs verify|up|down
   ./lab.sh gateway base down --confirm-network-down
 
 Set ANSIBLE_INVENTORY to override the local inventory path.
 Copy ansible/inventory.example.ini to ansible/inventory.ini and edit it first.
-No Debian packages or VM resources are managed here.
+Networking up installs OVS and lab firewall utilities; no VM/NIC provisioning.
 HELP
 }
 
@@ -40,6 +42,18 @@ scenario_guard() {
 
 cmd="${1:-}"
 case "$cmd" in
+  networking)
+    shift
+    action="${1:-}"; shift || { usage >&2; exit 2; }
+    scenario_guard "${1:-}"; shift
+    case "$action" in
+      up|verify) run_playbook "networking-$action" "$@" ;;
+      down)
+        [[ "${1:-}" == --confirm-network-down ]] || { echo '[FAIL] Network teardown requires --confirm-network-down' >&2; exit 2; }
+        shift
+        run_playbook networking-down -e iiot_confirm_network_down=true "$@" ;;
+      *) usage >&2; exit 2 ;;
+    esac ;;
   gateway) shift; exec bash "$ROOT/scripts/gateway-client.sh" "$@" ;;
   validate)
     bash -n "$ROOT/lab.sh"

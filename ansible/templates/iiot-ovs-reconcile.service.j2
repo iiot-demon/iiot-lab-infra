@@ -1,0 +1,9 @@
+[Unit]
+Description=Reconcile IIoT OVS device attachments
+After=docker.service openvswitch-switch.service iiot-ot-guard.service
+Requires=docker.service openvswitch-switch.service iiot-ot-guard.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/iiot-ovs/manager.py reconcile
+TimeoutStartSec=180

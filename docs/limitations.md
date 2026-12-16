@@ -1,10 +1,17 @@
 # Scope and limitations
 
-- Existing Debian VM, physical link and Pi broker are prerequisites. Debian must already have IPv4 forwarding and the dedicated OT IP. Deployment installs only a dedicated nftables exposure guard; it does not create VMs, alter Wi-Fi, or configure cloud. The Pi route is managed separately.
-- Scenario 1 is deliberately flat and permissive. Modbus and MQTT are plaintext; keep the lab isolated. No public exposure.
-- Separate simulation management plumbing and bearer token protect researcher ground truth from ordinary operation by design; Docker bridges are not hardened security boundaries, and the token is visible to privileged Docker users.
-- Published device image uses a source-specific tag (not immutable digest). GHCR access is required.
-- Local production runs without cloud or broker, but QoS 0 messages can be lost when disconnected. Full verification requires fresh telemetry and synchronized clocks.
-- Camera sends simulated analytics metadata, not video. Physics is educational, not calibrated or safety certified.
-- Secure scenario is planned only. No VLAN/DMZ/IDS or centralized authentication is deployed.
-- CI tests a disposable broker and routed network namespace client; it does not prove that the real Debian/Pi link works.
+- OVS baseline requires rootful Docker, its iptables backend, systemd,
+  dedicated Ethernet IP and IPv4 forwarding. No physical NIC migration.
+- Flat, unauthenticated Modbus and MQTT; run only in a controlled lab.
+- Root-owned reconciliation is periodic, not instantaneous. Container
+  recreation or reboot may interrupt traffic. OVS/host failure affects
+  local control; this is not a safety-certified process.
+- Experiment management remains Docker-managed; it is not hardened
+  separation. The private token is accessible to privileged Docker users.
+- Image uses a source-specific tag rather than immutable digest.
+- QoS 0 messages may be lost during outages. Camera simulates analytics,
+  not video. Process physics are educational.
+- Secure scenario is planned only: no VLAN trunk, DMZ, IDS, TLS or
+  centralized authentication implementation.
+- CI tests a disposable external client/broker and local control outage;
+  physical Raspberry Pi / Debian link still requires live verification.

@@ -36,57 +36,17 @@
           (without -v) before deploying the migrated simulation.
           This playbook will not stop or overwrite it automatically.
 
-    - name: Inspect existing OT Docker network before changing driver options
+    - name: Require initialized OVS networking
+      become: true
       ansible.builtin.command:
-        argv: [docker, network, inspect, iiot-ot-simulation_ot]
-      register: existing_ot_network
-      changed_when: false
-      failed_when: existing_ot_network.rc != 0 and 'No such network' not in existing_ot_network.stderr and 'not found' not in existing_ot_network.stderr
-
-    - name: Require deliberate shutdown of previous NAT network
-      ansible.builtin.assert:
-        that:
-          - (existing_ot_network.stdout | from_json | first).Options.get('com.docker.network.bridge.gateway_mode_ipv4') == 'routed'
-          - (existing_ot_network.stdout | from_json | first).Options.get('com.docker.network.bridge.name') == 'br-iiot-ot'
-        fail_msg: "Legacy OT Docker network exists. Run ./lab.sh down before deploying routed mode (no volume deletion)."
-      when: existing_ot_network.rc == 0
-
-    - name: Validate routed Debian interface and Docker prerequisites
-      ansible.builtin.script: "{{ playbook_dir }}/../../scripts/check-routed-host.py"
-      args:
-        executable: python3
-      register: routed_interface
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, verify]
       changed_when: false
 
-    - name: Install nftables without replacing host firewall rules
+    - name: Require active reconciliation timer
       become: true
-      ansible.builtin.apt:
-        name: nftables
-        state: present
-        policy_rc_d: 101
-
-    - name: Install isolated lab guard configuration
-      become: true
-      ansible.builtin.template:
-        src: "{{ playbook_dir }}/../templates/ot-guard.nft.j2"
-        dest: /etc/iiot-ot-guard.nft
-        mode: '0644'
-        validate: /usr/sbin/nft -c -f %s
-
-    - name: Install persistent lab guard service
-      become: true
-      ansible.builtin.template:
-        src: "{{ playbook_dir }}/../templates/iiot-ot-guard.service.j2"
-        dest: /etc/systemd/system/iiot-ot-guard.service
-        mode: '0644'
-
-    - name: Activate guard before starting routed containers
-      become: true
-      ansible.builtin.systemd_service:
-        name: iiot-ot-guard.service
-        enabled: true
-        daemon_reload: true
-        state: restarted
+      ansible.builtin.command:
+        argv: [systemctl, is-active, iiot-ovs-reconcile.timer]
+      changed_when: false
 
     - name: Create simulation directory
       ansible.builtin.file:
@@ -173,3 +133,23 @@
       register: compose_up
       changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr "
 
+    - name: Attach all running operational containers to OVS
+      become: true
+      ansible.builtin.command:
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, reconcile]
+      register: attached
+      changed_when: "'[CHANGED]' in attached.stdout"
+      retries: 5
+      delay: 2
+      until: attached.rc == 0
+
+    - name: Verify all eight operational endpoints
+      become: true
+      ansible.builtin.command:
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, verify-devices]
+      register: verified
+      changed_when: false
+
+    - name: Report OVS endpoints
+      ansible.builtin.debug:
+        var: verified.stdout_lines

@@ -13,29 +13,17 @@
         executable: python3
       changed_when: false
 
-    - name: Verify the lab exposure boundary is active
+    - name: Verify full OVS operational topology
       become: true
       ansible.builtin.command:
-        argv: [nft, list, table, inet, iiot_ot_guard]
-      register: guard_rules
+        argv: [python3, /usr/local/lib/iiot-ovs/manager.py, verify-devices]
       changed_when: false
 
-    - name: Require expected isolation rules
-      ansible.builtin.assert:
-        that:
-          - "'172.30.88.0/24' in guard_rules.stdout"
-          - "'drop' in guard_rules.stdout"
-
-    - name: Verify routed Docker network
+    - name: Verify reconciliation timer
+      become: true
       ansible.builtin.command:
-        argv: [docker, network, inspect, iiot-ot-simulation_ot]
-      register: routed_network
+        argv: [systemctl, is-active, iiot-ovs-reconcile.timer]
       changed_when: false
-
-    - name: Require routed mode
-      ansible.builtin.assert:
-        that:
-          - (routed_network.stdout | from_json | first).Options.get('com.docker.network.bridge.gateway_mode_ipv4') == 'routed'
 
     - name: Ensure test directory exists
       ansible.builtin.file:

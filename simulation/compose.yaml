@@ -1,10 +1,31 @@
-# Insecure baseline: flat operational network, private experiment plumbing.
+# Docker owns only experiment management; OVS attaches operational interfaces.
 # No broker, cloud stack or cross-repository build context.
 name: iiot-ot-simulation
 
 x-device: &device
   image: ${SIMULATED_DEVICE_IMAGE:-ghcr.io/iiot-demon/iiot-lab-devices:sha-a3b0b6e}
   restart: unless-stopped
+
+# Do not start industrial code until the external OVS attachment is ready.
+# The gate uses Python stdlib only; it is re-run on every container restart.
+x-operational: &operational
+  <<: *device
+  entrypoint:
+    - python
+    - -c
+    - |
+      import os, socket, sys, time
+      deadline = time.monotonic() + 180
+      while time.monotonic() < deadline:
+          try:
+              socket.if_nametoindex("ot0")
+              routes = [line.split() for line in open("/proc/net/route").read().splitlines()[1:]]
+              if any(r[0] == "ot0" and r[1] == "000AA8C0" and r[2] == "01581EAC" for r in routes) and not any(r[1] == "00000000" for r in routes):
+                  os.execvp(sys.argv[1], sys.argv[1:])
+          except OSError:
+              pass
+          time.sleep(0.5)
+      raise SystemExit("OVS attachment not ready; check iiot-ovs-reconcile")
 
 x-management: &management
   SIM_TOKEN: ${SIM_TOKEN:?configure a private simulation token}
@@ -17,106 +38,78 @@ x-iot: &iot
 
 services:
   temperature:
-    <<: *device
+    <<: *operational
     command: ["python","device.py","--kind","sensor","--name","temperature","--initial","20"]
     environment:
       <<: *management
       SIM_HTTP_BIND: 172.30.89.20
     networks:
-      ot:
-        ipv4_address: 172.30.88.20
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:14'
       management:
         ipv4_address: 172.30.89.20
         aliases: [temperature-mgmt]
 
   level:
-    <<: *device
+    <<: *operational
     command: ["python","device.py","--kind","sensor","--name","level","--initial","30"]
     environment:
       <<: *management
       SIM_HTTP_BIND: 172.30.89.21
     networks:
-      ot:
-        ipv4_address: 172.30.88.21
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:15'
       management:
         ipv4_address: 172.30.89.21
         aliases: [level-mgmt]
 
   heater:
-    <<: *device
+    <<: *operational
     command: ["python","device.py","--kind","actuator","--name","heater"]
     environment:
       <<: *management
       SIM_HTTP_BIND: 172.30.89.30
     networks:
-      ot:
-        ipv4_address: 172.30.88.30
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:1e'
       management:
         ipv4_address: 172.30.89.30
         aliases: [heater-mgmt]
 
   valve:
-    <<: *device
+    <<: *operational
     command: ["python","device.py","--kind","actuator","--name","valve"]
     environment:
       <<: *management
       SIM_HTTP_BIND: 172.30.89.31
     networks:
-      ot:
-        ipv4_address: 172.30.88.31
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:1f'
       management:
         ipv4_address: 172.30.89.31
         aliases: [valve-mgmt]
 
   camera:
-    <<: *device
+    <<: *operational
     command: ["python","iot_device.py","camera"]
     environment:
       <<: *iot
       SIM_HTTP_BIND: 172.30.89.50
     networks:
-      ot:
-        ipv4_address: 172.30.88.50
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:32'
       management:
         ipv4_address: 172.30.89.50
         aliases: [camera-mgmt]
 
   environment:
-    <<: *device
+    <<: *operational
     command: ["python","iot_device.py","environment"]
     environment:
       <<: *iot
       SIM_HTTP_BIND: 172.30.89.51
     networks:
-      ot:
-        ipv4_address: 172.30.88.51
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:33'
       management:
         ipv4_address: 172.30.89.51
         aliases: [environment-mgmt]
 
   energy:
-    <<: *device
+    <<: *operational
     command: ["python","iot_device.py","energy"]
     environment:
       <<: *iot
       SIM_HTTP_BIND: 172.30.89.52
     networks:
-      ot:
-        ipv4_address: 172.30.88.52
-        gw_priority: 1
-        mac_address: '02:42:ac:1e:58:34'
       management:
         ipv4_address: 172.30.89.52
         aliases: [energy-mgmt]
@@ -131,12 +124,15 @@ services:
         ipv4_address: 172.30.89.40
 
   process-controller:
-    <<: *device
+    <<: *operational
     command: ['python', 'demo_controller.py']
     depends_on: [temperature, level, heater, valve, plant]
-    networks:
-      ot:
-        ipv4_address: 172.30.88.40
+    network_mode: none
+    extra_hosts:
+      temperature: '172.30.88.20'
+      level: '172.30.88.21'
+      heater: '172.30.88.30'
+      valve: '172.30.88.31'
 
   management:
     <<: *device
@@ -147,11 +143,6 @@ services:
     networks: [management]
 
 networks:
-  ot:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.30.88.0/24
   management:
     driver: bridge
     ipam:

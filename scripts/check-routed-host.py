@@ -19,10 +19,10 @@ def require_version(text, minimum, name):
 
 def main():
     address = "192.168.10.3"
-    require_version(run("docker", "version", "--format", "{{.Server.Version}}"), (28, 0, 0), "Docker Engine")
-    require_version(run("docker", "compose", "version", "--short"), (2, 33, 1), "Docker Compose")
+    require_version(run("docker", "version", "--format", "{{.Server.Version}}"), (24, 0, 0), "Docker Engine")
+    require_version(run("docker", "compose", "version", "--short"), (2, 20, 0), "Docker Compose")
     if "rootless" in run("docker", "info", "--format", "{{json .SecurityOptions}}"):
-        raise RuntimeError("Rootful Linux Docker required for routed bridge")
+        raise RuntimeError("Rootful Linux Docker required for OVS attachment")
     if run("sysctl", "-n", "net.ipv4.ip_forward") != "1":
         raise RuntimeError("IPv4 forwarding is disabled; enable intentionally on Debian before deployment")
     interfaces = json.loads(run("ip", "-4", "-j", "addr", "show"))
@@ -40,8 +40,8 @@ def main():
         if dest == "default":
             continue
         if ipaddress.ip_network(dest, strict=False).overlaps(ipaddress.ip_network("172.30.88.0/24")):
-            if route.get("dev") != "br-iiot-ot" or dest != "172.30.88.0/24":
-                raise RuntimeError(f"Conflicting OT network route: {route}; stop legacy simulation or resolve overlap")
+            if route.get("dev") != "ovs-ot" or dest != "172.30.88.0/24":
+                raise RuntimeError(f"Conflicting OT network route: {route}; stop legacy Docker OT simulation or resolve overlap")
     print(iface)
 
 

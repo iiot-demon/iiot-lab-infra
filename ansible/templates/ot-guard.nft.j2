@@ -1,7 +1,12 @@
-# Lab-owned exposure boundary; does not replace Docker or host firewall rules.
+# Only the dedicated OT transit may reach OVS; restrict routed flows.
 add table inet iiot_ot_guard
 flush table inet iiot_ot_guard
 add chain inet iiot_ot_guard forward { type filter hook forward priority -10; policy accept; }
-add rule inet iiot_ot_guard forward ip daddr 172.30.88.0/24 iifname != "{{ routed_interface.stdout | trim }}" iifname != "br-iiot-ot" counter drop
-add rule inet iiot_ot_guard forward ip daddr 172.30.88.0/24 iifname "{{ routed_interface.stdout | trim }}" ip saddr != 192.168.10.0/24 counter drop
-add rule inet iiot_ot_guard forward ip saddr 172.30.88.0/24 oifname != "{{ routed_interface.stdout | trim }}" oifname != "br-iiot-ot" counter drop
+add rule inet iiot_ot_guard forward ip daddr 172.30.88.0/24 iifname != "{{ routed_interface.stdout | trim }}" iifname != "ovs-ot" counter drop
+add rule inet iiot_ot_guard forward ip saddr 172.30.88.0/24 oifname != "{{ routed_interface.stdout | trim }}" oifname != "ovs-ot" counter drop
+add rule inet iiot_ot_guard forward iifname "{{ routed_interface.stdout | trim }}" oifname "ovs-ot" ip saddr 192.168.10.0/24 ip daddr 172.30.88.0/24 ct state established,related accept
+add rule inet iiot_ot_guard forward iifname "ovs-ot" oifname "{{ routed_interface.stdout | trim }}" ip saddr 172.30.88.0/24 ip daddr 192.168.10.0/24 ct state established,related accept
+add rule inet iiot_ot_guard forward iifname "{{ routed_interface.stdout | trim }}" oifname "ovs-ot" ip saddr 192.168.10.0/24 ip daddr 172.30.88.0/24 tcp dport 5020 accept
+add rule inet iiot_ot_guard forward iifname "ovs-ot" oifname "{{ routed_interface.stdout | trim }}" ip saddr 172.30.88.0/24 ip daddr 192.168.10.1 tcp dport 1883 accept
+add rule inet iiot_ot_guard forward iifname "{{ routed_interface.stdout | trim }}" oifname "ovs-ot" counter drop
+add rule inet iiot_ot_guard forward iifname "ovs-ot" oifname "{{ routed_interface.stdout | trim }}" counter drop

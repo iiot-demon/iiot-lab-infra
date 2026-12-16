@@ -1,18 +1,4 @@
-# Scenario 1: routed IPv4 bridge; publish container ports without host NAT.
-# Access from Pi requires 172.30.88.0/24 via Debian 192.168.10.3.
+# Only the researcher console is published; OVS owns all operational IPs.
 services:
-  temperature:
-    ports: ['0.0.0.0::5020/tcp']
-  level:
-    ports: ['0.0.0.0::5020/tcp']
-  heater:
-    ports: ['0.0.0.0::5020/tcp']
-  valve:
-    ports: ['0.0.0.0::5020/tcp']
   management:
     ports: ['127.0.0.1:${SIM_MANAGEMENT_PORT:-8080}:8080/tcp']
-networks:
-  ot:
-    driver_opts:
-      com.docker.network.bridge.gateway_mode_ipv4: routed
-      com.docker.network.bridge.name: br-iiot-ot

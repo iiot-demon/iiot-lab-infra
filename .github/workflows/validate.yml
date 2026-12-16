@@ -24,18 +24,20 @@ jobs:
           done
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       SIM_TOKEN: ephemeral-ci-token
-      OT_MQTT_HOST: ci-broker
+      OT_MQTT_HOST: 192.168.10.1
     steps:
       - uses: actions/checkout@v4
-      - name: Start infrastructure using published device image
+      - name: Install OVS and test broker
         run: |
-          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml pull
-          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml up -d
-          docker run -d --name ci-broker --network iiot-ot-simulation_ot -v "$PWD/tests/fixtures/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2
-      - name: Create disposable external routed client
+          sudo apt-get update
+          sudo apt-get install -y openvswitch-switch mosquitto nftables
+          sudo systemctl stop mosquitto
+          sudo systemctl start openvswitch-switch
+          sudo sysctl -w net.ipv4.ip_forward=1
+      - name: Create disposable external routed client and broker
         run: |
           sudo ip netns add iiot-probe
           sudo ip link add iiot-ci-host type veth peer name iiot-ci-peer
@@ -44,8 +46,18 @@ jobs:
           sudo ip link set iiot-ci-host up
           sudo ip netns exec iiot-probe ip addr add 192.168.10.1/24 dev iiot-ci-peer
           sudo ip netns exec iiot-probe ip link set iiot-ci-peer up
+          sudo ip netns exec iiot-probe ip link set lo up
           sudo ip netns exec iiot-probe ip route add 172.30.88.0/24 via 192.168.10.3
-      - name: Verify real Modbus, console and MQTT traffic
+          sudo ip netns exec iiot-probe mosquitto -c "$PWD/tests/fixtures/mosquitto.conf" -d
+          sed 's/{{ routed_interface.stdout | trim }}/iiot-ci-host/g' ansible/templates/ot-guard.nft.j2 | sudo nft -f -
+          sudo python3 networking/ovs/manager.py up
+      - name: Start simulation and attach OVS
+        run: |
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml pull
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml up -d
+          sudo python3 networking/ovs/manager.py reconcile
+          sudo python3 networking/ovs/manager.py verify-devices
+      - name: Verify real Modbus, console, MQTT and process controller
         run: |
           set -e
           for attempt in $(seq 1 10); do
@@ -57,10 +69,30 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/valve/truth)" = 403
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml exec -T management python -c "$(cat tests/probe_management.py)"
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml exec -T camera python -c "$(cat tests/probe_mqtt.py)"
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml logs process-controller | grep -q 'heater='
+      - name: Verify device recreation and reattachment
+        run: |
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml up -d --force-recreate --no-deps temperature
+          sudo python3 networking/ovs/manager.py reconcile
+          sudo python3 networking/ovs/manager.py verify-devices
+          for attempt in $(seq 1 10); do
+            if sudo ip netns exec iiot-probe python3 tests/test_modbus.py; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Verify controller continues without external OT link
+        run: |
+          sudo ip link set iiot-ci-host down
+          sleep 5
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml logs --since 4s process-controller | grep -q 'heater='
+          python3 tests/test_modbus.py
+          sudo ip link set iiot-ci-host up
       - if: always()
         run: |
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml logs --tail=50
+          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml down --remove-orphans
+          sudo python3 networking/ovs/manager.py down --confirm-network-down
+          sudo nft delete table inet iiot_ot_guard
+          sudo ip netns pids iiot-probe | xargs -r sudo kill
           sudo ip netns del iiot-probe || true
           sudo ip link del iiot-ci-host || true
-          docker rm -f ci-broker || true
-          docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml down --remove-orphans

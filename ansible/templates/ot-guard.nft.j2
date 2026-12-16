@@ -1,0 +1,7 @@
+# Lab-owned exposure boundary; does not replace Docker or host firewall rules.
+add table inet iiot_ot_guard
+flush table inet iiot_ot_guard
+add chain inet iiot_ot_guard forward { type filter hook forward priority -10; policy accept; }
+add rule inet iiot_ot_guard forward ip daddr 172.30.88.0/24 iifname != "{{ routed_interface.stdout | trim }}" iifname != "br-iiot-ot" counter drop
+add rule inet iiot_ot_guard forward ip daddr 172.30.88.0/24 iifname "{{ routed_interface.stdout | trim }}" ip saddr != 192.168.10.0/24 counter drop
+add rule inet iiot_ot_guard forward ip saddr 172.30.88.0/24 oifname != "{{ routed_interface.stdout | trim }}" oifname != "br-iiot-ot" counter drop

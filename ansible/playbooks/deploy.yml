@@ -5,7 +5,7 @@
   vars_files:
     - ../../versions.yml
   vars:
-    bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    bind_address: "{{ ot_bind_ip | default('192.168.10.3') }}"
     deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
     mqtt_host: "{{ ot_mqtt_host | default('192.168.10.1') }}"
     mqtt_port: "{{ ot_mqtt_port | default(1883) | int }}"
@@ -14,12 +14,11 @@
     - name: Validate isolated OT interface
       ansible.builtin.assert:
         that:
-          - bind_address != '0.0.0.0'
+          - bind_address == '192.168.10.3'
           - mqtt_host is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*$')
           - mqtt_port | int >= 1 and mqtt_port | int <= 65535
           - management_port | int >= 1 and management_port | int <= 65535
-          - management_port | int not in [15020, 15021, 15030, 15031]
-          - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
+          - bind_address in ansible_facts['all_ipv4_addresses']
         fail_msg: 'Invalid OT interface. See docs/deployment.md.'
 
     - name: Inspect legacy Compose project containers (do not disrupt existing OT lab)
@@ -36,6 +35,59 @@
           Stop it intentionally with 'docker compose down' from its original directory
           (without -v) before deploying the migrated simulation.
           This playbook will not stop or overwrite it automatically.
+
+    - name: Inspect existing OT Docker network before changing driver options
+      ansible.builtin.command:
+        argv: [docker, network, inspect, iiot-ot-simulation_ot]
+      register: existing_ot_network
+      changed_when: false
+      failed_when: existing_ot_network.rc != 0 and 'No such network' not in existing_ot_network.stderr and 'not found' not in existing_ot_network.stderr
+
+    - name: Require deliberate shutdown of previous NAT network
+      ansible.builtin.assert:
+        that:
+          - (existing_ot_network.stdout | from_json | first).Options.get('com.docker.network.bridge.gateway_mode_ipv4') == 'routed'
+          - (existing_ot_network.stdout | from_json | first).Options.get('com.docker.network.bridge.name') == 'br-iiot-ot'
+        fail_msg: "Legacy OT Docker network exists. Run ./lab.sh down before deploying routed mode (no volume deletion)."
+      when: existing_ot_network.rc == 0
+
+    - name: Validate routed Debian interface and Docker prerequisites
+      ansible.builtin.script: "{{ playbook_dir }}/../../scripts/check-routed-host.py"
+      args:
+        executable: python3
+      register: routed_interface
+      changed_when: false
+
+    - name: Install nftables without replacing host firewall rules
+      become: true
+      ansible.builtin.apt:
+        name: nftables
+        state: present
+
+    - name: Install isolated lab guard configuration
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/ot-guard.nft.j2"
+        dest: /etc/iiot-ot-guard.nft
+        mode: '0644'
+        validate: /usr/sbin/nft -c -f %s
+      vars:
+        routed_interface_clean: "{{ routed_interface.stdout | trim }}"
+
+    - name: Install persistent lab guard service
+      become: true
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/iiot-ot-guard.service.j2"
+        dest: /etc/systemd/system/iiot-ot-guard.service
+        mode: '0644'
+
+    - name: Activate guard before starting routed containers
+      become: true
+      ansible.builtin.systemd_service:
+        name: iiot-ot-guard.service
+        enabled: true
+        daemon_reload: true
+        state: restarted
 
     - name: Create simulation directory
       ansible.builtin.file:

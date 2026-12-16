@@ -25,6 +25,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.20
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:14'
       management:
         ipv4_address: 172.30.89.20
@@ -39,6 +40,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.21
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:15'
       management:
         ipv4_address: 172.30.89.21
@@ -53,6 +55,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.30
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:1e'
       management:
         ipv4_address: 172.30.89.30
@@ -67,6 +70,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.31
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:1f'
       management:
         ipv4_address: 172.30.89.31
@@ -81,6 +85,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.50
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:32'
       management:
         ipv4_address: 172.30.89.50
@@ -95,6 +100,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.51
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:33'
       management:
         ipv4_address: 172.30.89.51
@@ -109,6 +115,7 @@ services:
     networks:
       ot:
         ipv4_address: 172.30.88.52
+        gw_priority: 1
         mac_address: '02:42:ac:1e:58:34'
       management:
         ipv4_address: 172.30.89.52
@@ -127,7 +134,9 @@ services:
     <<: *device
     command: ['python', 'demo_controller.py']
     depends_on: [temperature, level, heater, valve, plant]
-    networks: [ot]
+    networks:
+      ot:
+        ipv4_address: 172.30.88.40
 
   management:
     <<: *device

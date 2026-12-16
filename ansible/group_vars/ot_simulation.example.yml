@@ -1,5 +1,5 @@
 # Copy to ot_simulation.yml (gitignored); verify addresses first.
-ot_bind_ip: '127.0.0.1'
+ot_bind_ip: '192.168.10.3' # Existing dedicated Debian Ethernet address
 ot_deploy_root: '{{ ansible_user_dir }}/iiot-project/iiot-lab-infra'
 # Existing Pi Ethernet address and anonymous Scenario 1 broker.
 ot_mqtt_host: '192.168.10.1'

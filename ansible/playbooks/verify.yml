@@ -4,10 +4,39 @@
   gather_facts: true
   vars:
     deployment_root: "{{ ot_deploy_root | default(ansible_user_dir ~ '/iiot-project/iiot-lab-infra') }}"
-    bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
     management_port: "{{ sim_management_port | default(8080) | int }}"
     mqtt_required: "{{ ot_verify_mqtt | default(true) | bool }}"
   tasks:
+    - name: Check routed host prerequisites
+      ansible.builtin.script: "{{ playbook_dir }}/../../scripts/check-routed-host.py"
+      args:
+        executable: python3
+      changed_when: false
+
+    - name: Verify the lab exposure boundary is active
+      become: true
+      ansible.builtin.command:
+        argv: [nft, list, table, inet, iiot_ot_guard]
+      register: guard_rules
+      changed_when: false
+
+    - name: Require expected isolation rules
+      ansible.builtin.assert:
+        that:
+          - "'172.30.88.0/24' in guard_rules.stdout"
+          - "'drop' in guard_rules.stdout"
+
+    - name: Verify routed Docker network
+      ansible.builtin.command:
+        argv: [docker, network, inspect, iiot-ot-simulation_ot]
+      register: routed_network
+      changed_when: false
+
+    - name: Require routed mode
+      ansible.builtin.assert:
+        that:
+          - (routed_network.stdout | from_json | first).Options.get('com.docker.network.bridge.gateway_mode_ipv4') == 'routed'
+
     - name: Ensure test directory exists
       ansible.builtin.file:
         path: "{{ deployment_root }}/tests"
@@ -36,7 +65,7 @@
 
     - name: Read sensor registers and actuator coils without modifying them
       ansible.builtin.command:
-        argv: [python3, "{{ deployment_root }}/tests/test_modbus.py", --host, "{{ bind_address }}"]
+        argv: [python3, "{{ deployment_root }}/tests/test_modbus.py"]
       register: modbus_result
       changed_when: false
       retries: 5

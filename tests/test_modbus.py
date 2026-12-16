@@ -2,7 +2,7 @@
 """Read-only Modbus TCP checks for the four exported OT simulation devices.
 
 No third-party packages are required. No register or coil writes are performed.
-Use from Debian or from the Pi with --host <isolated Debian OT IP>.
+Use from Debian or any host with a route to 172.30.88.0/24.
 """
 
 import argparse
@@ -11,11 +11,11 @@ import socket
 import struct
 import sys
 
-PORTS = {
-    "temperature": (15020, 4),
-    "level": (15021, 4),
-    "heater": (15030, 1),
-    "valve": (15031, 1),
+ENDPOINTS = {
+    "temperature": ("172.30.88.20", 5020, 4),
+    "level": ("172.30.88.21", 5020, 4),
+    "heater": ("172.30.88.30", 5020, 1),
+    "valve": ("172.30.88.31", 5020, 1),
 }
 
 
@@ -58,19 +58,18 @@ def read_modbus(host: str, port: int, fc: int, timeout: float) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read-only OT Modbus connectivity test")
-    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--timeout", type=float, default=3)
     args = parser.parse_args()
     result = {}
     failures = []
-    for name, (port, fc) in PORTS.items():
+    for name, (host, port, fc) in ENDPOINTS.items():
         try:
-            raw = read_modbus(args.host, port, fc, args.timeout)
-            result[name] = {"port": port, "function": fc, "value": (raw / 100 if fc == 4 else bool(raw)), "ok": True}
+            raw = read_modbus(host, port, fc, args.timeout)
+            result[name] = {"host": host, "port": port, "function": fc, "value": (raw / 100 if fc == 4 else bool(raw)), "ok": True}
         except (OSError, RuntimeError, ValueError) as exc:
-            result[name] = {"port": port, "function": fc, "ok": False, "error": str(exc)}
+            result[name] = {"host": host, "port": port, "function": fc, "ok": False, "error": str(exc)}
             failures.append(name)
-    print(json.dumps({"host": args.host, "results": result, "passed": not failures}, indent=2))
+    print(json.dumps({"results": result, "passed": not failures}, indent=2))
     return 1 if failures else 0
 
 

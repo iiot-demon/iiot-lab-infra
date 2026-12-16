@@ -35,19 +35,32 @@ jobs:
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml pull
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml up -d
           docker run -d --name ci-broker --network iiot-ot-simulation_ot -v "$PWD/tests/fixtures/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2
+      - name: Create disposable external routed client
+        run: |
+          sudo ip netns add iiot-probe
+          sudo ip link add iiot-ci-host type veth peer name iiot-ci-peer
+          sudo ip link set iiot-ci-peer netns iiot-probe
+          sudo ip addr add 192.168.10.3/24 dev iiot-ci-host
+          sudo ip link set iiot-ci-host up
+          sudo ip netns exec iiot-probe ip addr add 192.168.10.1/24 dev iiot-ci-peer
+          sudo ip netns exec iiot-probe ip link set iiot-ci-peer up
+          sudo ip netns exec iiot-probe ip route add 172.30.88.0/24 via 192.168.10.3
       - name: Verify real Modbus, console and MQTT traffic
         run: |
           set -e
           for attempt in $(seq 1 10); do
-            if python3 tests/test_modbus.py --host 127.0.0.1 && curl -fsS http://127.0.0.1:8080/ >/dev/null; then break; fi
+            if python3 tests/test_modbus.py && curl -fsS http://127.0.0.1:8080/ >/dev/null; then break; fi
             sleep 2
           done
-          python3 tests/test_modbus.py --host 127.0.0.1
+          python3 tests/test_modbus.py
+          sudo ip netns exec iiot-probe python3 tests/test_modbus.py
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/valve/truth)" = 403
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml exec -T management python -c "$(cat tests/probe_management.py)"
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml exec -T camera python -c "$(cat tests/probe_mqtt.py)"
       - if: always()
         run: |
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml logs --tail=50
+          sudo ip netns del iiot-probe || true
+          sudo ip link del iiot-ci-host || true
           docker rm -f ci-broker || true
           docker compose -f simulation/compose.yaml -f simulation/compose.insecure.yaml down --remove-orphans

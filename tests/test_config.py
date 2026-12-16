@@ -26,13 +26,11 @@ class ComposeContract(unittest.TestCase):
         forbidden = {'mqtt-broker', 'mqtt-publisher', 'phone-accelerometer', 'it-cloud'}
         self.assertFalse(forbidden & set(self.base['services']))
 
-    def test_modbus_ports_are_explicit_and_distinct(self):
-        expected = {'temperature': 15020, 'level': 15021, 'heater': 15030, 'valve': 15031}
-        for name, port in expected.items():
-            bindings = self.insecure['services'][name]['ports']
-            self.assertEqual(1, len(bindings))
-            self.assertIn(f':{port}:5020/tcp', bindings[0])
-            self.assertTrue(bindings[0].startswith('${OT_BIND_IP:-127.0.0.1}:'))
+    def test_modbus_ports_are_routed_and_identical(self):
+        for name, last in {"temperature": 20, "level": 21, "heater": 30, "valve": 31}.items():
+            self.assertEqual(["0.0.0.0::5020/tcp"], self.insecure["services"][name]["ports"])
+            self.assertEqual(f"172.30.88.{last}", self.base["services"][name]["networks"]["ot"]["ipv4_address"])
+        self.assertEqual("routed", self.insecure["networks"]["ot"]["driver_opts"]["com.docker.network.bridge.gateway_mode_ipv4"])
 
     def test_process_controller_is_always_enabled(self):
         controller = self.base['services']['process-controller']
@@ -46,7 +44,7 @@ class ComposeContract(unittest.TestCase):
         self.assertEqual('172.30.89.0/24', self.base['networks']['management']['ipam']['config'][0]['subnet'])
         self.assertEqual(['management'], services['management']['networks'])
         self.assertEqual({'management'}, set(services['plant']['networks']))
-        self.assertEqual(['ot'], services['process-controller']['networks'])
+        self.assertEqual('172.30.88.40', services['process-controller']['networks']['ot']['ipv4_address'])
         self.assertEqual({'temperature', 'level', 'heater', 'valve', 'management'},
                          set(self.insecure['services']))
         self.assertEqual(['127.0.0.1:${SIM_MANAGEMENT_PORT:-8080}:8080/tcp'],
@@ -57,6 +55,7 @@ class ComposeContract(unittest.TestCase):
             mgmt = service['networks']['management']
             self.assertEqual(mgmt['ipv4_address'], service['environment']['SIM_HTTP_BIND'])
             self.assertIn(name + '-mgmt', mgmt['aliases'])
+            self.assertEqual(1, service['networks']['ot']['gw_priority'])
             self.assertIn('SIM_TOKEN', service['environment'])
             self.assertNotIn('ports', service)
 

@@ -9,12 +9,13 @@ networks:
   experiment_management: 172.30.89.0/24
 exposure:
   transport: modbus-tcp
-  bind_interface: isolated_ot_only
+  mode: routed_ipv4
+  next_hop: 192.168.10.3
   endpoints:
-    temperature: 15020
-    level: 15021
-    heater: 15030
-    valve: 15031
+    temperature: '172.30.88.20:5020'
+    level: '172.30.88.21:5020'
+    heater: '172.30.88.30:5020'
+    valve: '172.30.88.31:5020'
 mqtt:
   broker_default: '192.168.10.1:1883'
   publishers: [camera, environment, energy]

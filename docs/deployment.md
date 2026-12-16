@@ -1,63 +1,59 @@
-# Scenario 1 deployment
+# Scenario 1: routed OT deployment
 
 ## Prerequisites
-- Existing Debian VM, Docker Engine, Compose v2 and Python 3; reachable via Ansible.
-- Pi broker listening on its isolated Ethernet IP (default 192.168.10.1:1883).
-- Existing device image accessible from GHCR (source-specific tag in versions.yml).
-- No overlapping Docker/VPN routes for 172.30.88.0/24 or 172.30.89.0/24.
-- No competing device sandbox occupying ports 15020/15021/15030/15031 or 8080.
 
-## Ansible configuration
+- Debian VM with rootful Docker Engine >= 28.0 and Compose >= 2.33.1.
+- Debian dedicated OT interface 192.168.10.3/24, directly connected to Pi 192.168.10.1.
+- IPv4 forwarding on Debian (Docker normally enables it); preflight reports if absent.
+- Pi route 172.30.88.0/24 via 192.168.10.3 managed by gateway base up.
+- No conflicting routes or Docker networks for 172.30.88.0/24 and 172.30.89.0/24.
+- Ansible access to Debian with sudo for installing the lab nftables guard.
+- Published device image accessible from GHCR. Modbus still uses 5020/tcp.
 
-In ansible/group_vars/ot_simulation.yml, preserve your existing settings and add/update these as appropriate:
+## Migrate and deploy
 
-```yaml
-ot_bind_ip: '192.168.10.3'
-ot_mqtt_host: '192.168.10.1'
-ot_mqtt_port: 1883
-sim_management_port: 8080
-```
+Stop the old simulation first with `./lab.sh down` (no volume deletion).
+Existing NAT bridge networks cannot be modified in place; deployment refuses
+to overwrite them. Stop the Pi application stack before updating its base route.
 
-These addresses follow the existing gateway documentation; verify them on your machines. Default Modbus bind is still loopback until explicitly configured.
+Copy ansible/group_vars/ot_simulation.example.yml to ot_simulation.yml if
+needed; set ot_bind_ip to 192.168.10.3 (legacy variable now validates the
+Debian address, not a host port binding). Keep existing private token.
 
 ```bash
 ./lab.sh preflight
-./lab.sh deploy insecure
-./lab.sh verify insecure
+./lab.sh deploy insecure -K
+./lab.sh verify insecure -K
 ```
 
-The existing Compose project is upgraded with --remove-orphans; stopping it first is optional. A legacy project named iiot-ot-lab must be stopped manually without volume deletion before deploying. Deploy creates the private token once (simulation/.sim-token, mode 0600) on the Debian target and renders simulation/.env, also mode 0600. Repeated deployments preserve the token. To rotate it, stop the stack, remove only .sim-token on Debian, and redeploy.
+Deployment installs a dedicated nftables table and persistent systemd service
+to prevent routed OT traffic from entering via unrelated interfaces or leaving
+via unrelated interfaces. It does not replace host firewall policies, enable
+the secure scenario or guarantee isolation from other OT clients. It leaves
+the protective guard installed when simulation containers are stopped. Inspect
+with sudo nft list table inet iiot_ot_guard. Do not flush the host ruleset.
+If a firewall manager reloads rules, verify this table and restart
+iiot-ot-guard.service before using the lab. Only use the routed bridge in the
+controlled lab; do not advertise this route publicly.
 
-Access the console from Arch:
+The OT bridge is br-iiot-ot, subnet 172.30.88.0/24; each Modbus server is
+directly reachable on its own IP and port 5020. No host port mappings for
+Modbus. Docker routed mode preserves container IPv4 addresses. The separate
+management bridge is unchanged; console remains loopback-only.
 
+## Management and verification
+
+Deploy preserves simulation/.sim-token and renders simulation/.env mode 0600.
+Use SSH forwarding to access the console from Arch:
 ```bash
 ssh -N -L 8080:127.0.0.1:8080 vboxuser@192.168.10.3
 ```
+Read the token locally on Debian, not in public logs. Verify tests ten
+services, read-only Modbus at individual addresses, loopback console, token
+enforcement and fresh MQTT telemetry. Pi app verify tests Modbus from the
+actual gateway collector container. Use -e ot_verify_mqtt=false only for
+intentional broker outages. Manual Compose deployment is not recommended
+without installing and validating the exposure guard first.
 
-Open http://127.0.0.1:8080 and enter the token shown by running on Debian:
-
-```bash
-cat ~/iiot-project/iiot-lab-infra/simulation/.sim-token
-```
-
-Adjust the path if ot_deploy_root differs. Do not copy the token into chat or public logs.
-
-## Manual Compose (alternative to Ansible)
-
-From simulation/ copy .env.example to .env only if not already managed by Ansible.
-Set the real isolated OT bind IP and Pi broker address, and replace SIM_TOKEN with a cryptographically random value (python3 -c 'import secrets; print(secrets.token_hex(32))'). Protect .env with chmod 600. Then:
-
-```bash
-docker compose -f compose.yaml -f compose.insecure.yaml pull
-docker compose -f compose.yaml -f compose.insecure.yaml up -d --remove-orphans
-docker compose -f compose.yaml -f compose.insecure.yaml ps
-```
-
-Do not run two deployments simultaneously.
-
-## Verification
-
-verify insecure checks ten services, read-only Modbus, console HTTP, rejection of unauthenticated ground truth, authenticated truth for all seven devices and two advancing fresh MQTT samples per new publisher via the actual Pi broker. Run with all devices in normal mode. Missing broker, frozen/offline telemetry or wrong clocks fail full verification. For an intentional broker outage use ./lab.sh verify insecure -e ot_verify_mqtt=false; this does not certify MQTT.
-
-No playbook injects a fault, installs OS packages, or changes routes/firewalls.
-Shutdown: ./lab.sh down (preserves local token and volumes).
+Shutdown: ./lab.sh down (preserves token and data). No global firewall flush,
+package removal or forwarding disable on shutdown.

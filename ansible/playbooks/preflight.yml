@@ -3,7 +3,7 @@
   hosts: ot_simulation
   gather_facts: true
   vars:
-    bind_address: "{{ ot_bind_ip | default('127.0.0.1') }}"
+    bind_address: "{{ ot_bind_ip | default('192.168.10.3') }}"
     mqtt_host: "{{ ot_mqtt_host | default('192.168.10.1') }}"
     mqtt_port: "{{ ot_mqtt_port | default(1883) | int }}"
   tasks:
@@ -19,12 +19,18 @@
         argv: [docker, compose, version]
       changed_when: false
 
-    - name: Validate OT listener bind address
+    - name: Validate dedicated OT address
       ansible.builtin.assert:
         that:
-          - bind_address != '0.0.0.0'
-          - bind_address == '127.0.0.1' or bind_address in ansible_facts['all_ipv4_addresses']
-        fail_msg: "ot_bind_ip must be 127.0.0.1 or an actual IPv4 address assigned to this VM; never 0.0.0.0."
+          - bind_address == '192.168.10.3'
+          - bind_address in ansible_facts['all_ipv4_addresses']
+
+    - name: Validate routed Docker and Debian prerequisites
+      ansible.builtin.script: "{{ playbook_dir }}/../../scripts/check-routed-host.py"
+      args:
+        executable: python3
+      register: routed_interface
+      changed_when: false
 
     - name: Probe existing Pi MQTT listener (non-blocking prerequisite report)
       ansible.builtin.wait_for:
@@ -45,6 +51,6 @@
       ansible.builtin.debug:
         msg:
           - "Device image from GHCR (see versions.yml)"
-          - "Modbus host bind address: {{ bind_address }}"
+          - "Routed OT via {{ bind_address }} ({{ routed_interface.stdout | trim }})"
           - "Pi MQTT {{ mqtt_host }}:{{ mqtt_port }} reachable: {{ not (mqtt_probe.failed | default(false)) }}"
           - "Interfaces: {{ interfaces.stdout_lines }}"

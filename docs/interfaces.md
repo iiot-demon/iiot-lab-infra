@@ -2,16 +2,16 @@
 
 ## Internal Docker ports and names
 
-| Device | Docker DNS | Internal Modbus | Read/write | Host port (insecure) |
+| Device | Docker DNS | Internal Modbus | Read/write | Routed endpoint |
 |---|---|---:|---|---:|
-| Temperature | `temperature` | 5020 | FC04 input register 0, signed int16 / 100 °C | 15020 |
-| Level | `level` | 5020 | FC04 input register 0, signed int16 / 100 % | 15021 |
-| Heater | `heater` | 5020 | FC01 read / FC05 write coil 0 | 15030 |
-| Valve | `valve` | 5020 | FC01 read / FC05 write coil 0 | 15031 |
+| Temperature | `temperature` | 5020 | FC04 input register 0, signed int16 / 100 °C | 172.30.88.20:5020 |
+| Level | `level` | 5020 | FC04 input register 0, signed int16 / 100 % | 172.30.88.21:5020 |
+| Heater | `heater` | 5020 | FC01 read / FC05 write coil 0 | 172.30.88.30:5020 |
+| Valve | `valve` | 5020 | FC01 read / FC05 write coil 0 | 172.30.88.31:5020 |
 
 Modbus Unit ID = 1 (as used in the original Python device clients).
 
-**Warning:** host ports **15030 and 15031 permit state-changing Modbus requests** in the insecure lab. Tests here are read-only; only run the lab on a disconnected/isolated network.
+**Warning:** the routed heater and valve endpoints **permit state-changing Modbus requests** in the insecure lab. Tests here are read-only; only run the lab on a disconnected/isolated network.
 
 ## Process control and physics
 
@@ -20,7 +20,7 @@ Modbus Unit ID = 1 (as used in the original Python device clients).
 
 ## Pi/cloud responsibilities
 
-- The existing Pi collector reads the four published host ports; no register or port changes are required.
+- The Pi collector reads the four routed device IPs directly via Debian; register contracts remain unchanged.
 - The Android phone connects by **Wi-Fi** to the Pi hotspot and sends accelerometer UDP to the Pi (not to this Debian Compose stack).
 - Mosquitto and Node-RED are intentionally absent from this Compose file; these live in the gateway and cloud repositories.
 

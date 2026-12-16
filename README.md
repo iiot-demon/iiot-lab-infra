@@ -4,7 +4,7 @@ Deploy the expanded factory simulation on an existing Debian VM. Application cod
 
 ## Scenario 1 — insecure (implemented)
 
-One flat operational Docker network, four existing published Modbus ports, three MQTT publishers (camera, environment/ventilation, energy), autonomous process controller and separate researcher-only management plumbing. No VLANs, enterprise identity or secure MQTT configuration is implemented here.
+One flat operational Docker network, four independently routed Modbus addresses on port 5020, three MQTT publishers (camera, environment/ventilation, energy), autonomous process controller and separate researcher-only management plumbing. No VLANs, enterprise identity or secure MQTT configuration is implemented here.
 
 ## Deploy
 
@@ -13,15 +13,15 @@ Copy ansible/inventory.example.ini and ansible/group_vars/ot_simulation.example.
 ```bash
 ./lab.sh validate
 ./lab.sh preflight
-./lab.sh deploy insecure
-./lab.sh verify insecure
+./lab.sh deploy insecure -K
+./lab.sh verify insecure -K
 ```
 
 Ansible generates a persistent random simulation token on Debian. It is not printed or committed. Open the console on Debian at http://127.0.0.1:8080, or use SSH forwarding from Arch. Read the token on Debian from simulation/.sim-token in the deployment directory. See [deployment guide](docs/deployment.md).
 
 The Pi broker must be running for full MQTT verification, but the autonomous plant can operate without it. For deliberately disconnected experiments run verify insecure with -e ot_verify_mqtt=false (explicitly skips telemetry verification).
 
-Scenario 2 remains planned and not deployable. No physical NIC, route, Pi, or cloud configuration is changed. Never expose the insecure Modbus or MQTT services to the public Internet.
+Scenario 2 remains planned and not deployable. Deploy installs only the Debian lab-specific nftables exposure guard; Pi route setup remains a separate gateway operation. Stop the old simulation before changing the Docker bridge mode. Never expose the insecure Modbus or MQTT services to the public Internet.
 
 [Architecture](docs/architecture.md) · [Interfaces](docs/interfaces.md) · [Limitations](docs/limitations.md)
 

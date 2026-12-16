@@ -63,6 +63,7 @@
       ansible.builtin.apt:
         name: nftables
         state: present
+        policy_rc_d: 101
 
     - name: Install isolated lab guard configuration
       become: true
@@ -71,8 +72,6 @@
         dest: /etc/iiot-ot-guard.nft
         mode: '0644'
         validate: /usr/sbin/nft -c -f %s
-      vars:
-        routed_interface_clean: "{{ routed_interface.stdout | trim }}"
 
     - name: Install persistent lab guard service
       become: true

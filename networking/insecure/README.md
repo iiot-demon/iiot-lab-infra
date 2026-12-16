@@ -1,7 +1,14 @@
-# Scenario 1 — flat/permissive lab network
+# Scenario 1 — routed OT network
 
-The existing dedicated Ethernet link connects Debian (documented 192.168.10.3) to Pi (192.168.10.1); verify actual addresses. Docker operational bridge 172.30.88.0/24 stays flat. Four Modbus ports are published on the configured Debian OT address; the Pi polls them. Camera, environment and energy connect outward to the Pi broker at TCP 1883 through Docker NAT. No new host MQTT listener is created.
+Dedicated Ethernet: Debian 192.168.10.3/24, Pi 192.168.10.1/24.
+Docker operational bridge br-iiot-ot (172.30.88.0/24) uses routed IPv4.
+The Pi has a persistent route via Debian. Temperature .20, level .21,
+heater .30 and valve .31 listen on TCP 5020; no host NAT or host ports.
+The controller .40, camera .50, environment .51 and energy .52 have stable
+OT addresses. MQTT publishers reach the Pi at 192.168.10.1:1883.
 
-A second Docker bridge 172.30.89.0/24 connects experiment-only device HTTP, plant physics and management console; no VLAN tagging or hardened zone boundary. Only the console is host-published, on 127.0.0.1:8080. Device control HTTP is not host-published.
-
-Do not use the home/public LAN as a target for tests. No host route or firewall rewrites are done by this repository.
+Debian deployment installs a separate nftables guard limiting routed OT
+traffic to the dedicated Ethernet interface and OT bridge. This is a lab
+exposure boundary, not a hardened OT segmentation policy. The private
+management bridge 172.30.89.0/24 and loopback console :8080 remain unchanged.
+See docs/deployment.md for prerequisites and migration. No public exposure.

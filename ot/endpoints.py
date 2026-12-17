@@ -119,9 +119,12 @@ def main():
             validate_overlay(t)
         elif m.run("systemctl", "is-active", "--quiet", "iiot-ovs-reconcile.timer", check=False).returncode == 0:
             raise RuntimeError("Stop legacy OVS timer first")
-        if args.action == "preflight":
-            return
         containers = m.project_containers(t)
+        if args.action == "preflight":
+            for name, container in containers.items():
+                if "OT_LINK_MODE=vxlan" not in container["Config"].get("Env", []):
+                    raise RuntimeError(f"{name}: legacy container exists; stop and remove the old simulation first")
+            return
         names = [args.service] if args.service else list(t["devices"])
         for name in names:
             spec = t["devices"][name]

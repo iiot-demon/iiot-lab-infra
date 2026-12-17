@@ -16,7 +16,9 @@ There is no IP forwarding or NAT required on Debian for OT connectivity.
   manager with these scripts; both manage the same Compose project/ports.
   If old OVS-owned ports remain, clean them using the old workflow first.
 - Configure the Pi br-sim internal interface with 172.30.88.1/24 and MTU 1450
-  (persist separately in the Pi network playbook). The Pi broker must
+  (persist separately in the Pi network playbook). Remove the old Pi route
+  for 172.30.88.0/24 via 192.168.10.3 if it exists; the subnet is now directly
+  connected on br-sim. The Pi broker must
   publish on that overlay IP: set MQTT_BIND_IP=172.30.88.1 in its gateway
   env before recreating the broker. The existing gateway collector uses
   the correct OT device IPs already. Allow UDP 4789 only on the underlay

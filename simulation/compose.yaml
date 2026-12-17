@@ -32,7 +32,7 @@ x-operational: &operational
           except OSError:
               pass
           time.sleep(0.5)
-      raise SystemExit("OVS attachment not ready; check iiot-ovs-reconcile")
+      raise SystemExit("OVS attachment not ready; check iiot-ovs-reconcile or ot/up.sh")
 
 x-management: &management
   SIM_TOKEN: ${SIM_TOKEN:?configure a private simulation token}

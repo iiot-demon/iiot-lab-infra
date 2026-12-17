@@ -1,0 +1,20 @@
+- name: Up interface
+  gather_facts: true
+  hosts: gateway
+  become: true  
+
+  tasks:
+    - name: Create persistent interface
+      community.general.nmcli:
+        conn_name: "{{ conn_name }}"
+        ifname: "{{ ifname }}"
+        type: ethernet
+        method4: manual
+        ip4: "{{ sim_ip }}"
+        never_default4: true
+        state: present
+
+    - name: Up interface
+      community.general.nmcli:
+        conn_name: "{{ conn_name }}"
+        state: up

@@ -1,0 +1,14 @@
+---
+- name: Remove OVS networking
+  hosts: ovs
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Remove OVS bridge
+      ansible.builtin.command:
+        argv:
+          - ovs-vsctl
+          - --if-exists
+          - del-br
+          - "{{ bridge_name }}"

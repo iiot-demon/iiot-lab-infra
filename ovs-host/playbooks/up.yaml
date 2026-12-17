@@ -1,0 +1,48 @@
+---
+- name: Configure OVS networking
+  hosts: ovs
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Verify underlay interface exists
+      ansible.builtin.assert:
+        that:
+          - ifname in ansible_facts['interfaces']
+        fail_msg: "Interface {{ ifname }} does not exist"
+
+    - name: Create OVS bridge
+      ansible.builtin.command:
+        argv:
+          - ovs-vsctl
+          - --may-exist
+          - add-br
+          - "{{ bridge_name }}"
+
+    - name: Create VXLAN tunnel
+      ansible.builtin.command:
+        argv:
+          - ovs-vsctl
+          - --may-exist
+          - add-port
+          - "{{ bridge_name }}"
+          - "{{ tunnel_name }}"
+          - "--"
+          - set
+          - Interface
+          - "{{ tunnel_name }}"
+          - "type={{ tunnel_type }}"
+          - "options:local_ip={{ tunnel_local_ip }}"
+          - "options:remote_ip={{ tunnel_remote_ip }}"
+          - "options:key={{ tunnel_key }}"
+          - "options:dst_port={{ tunnel_dst_port }}"
+
+    - name: Bring bridge up
+      ansible.builtin.command:
+        argv:
+          - ip
+          - link
+          - set
+          - dev
+          - "{{ bridge_name }}"
+          - up

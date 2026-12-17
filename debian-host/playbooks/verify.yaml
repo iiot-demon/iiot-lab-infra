@@ -1,0 +1,54 @@
+- name: Check interface
+  hosts: gateway
+  gather_facts: true
+  
+  tasks:
+    - name: Check whether interface exists
+      ansible.builtin.command:
+        argv:
+          - ip
+          - link
+          - show
+          - dev
+          - "{{ ifname }}"
+      register: interface_check
+      changed_when: false
+      failed_when: false
+
+    - name: Check connection profile and its interface
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - -g
+          - connection.interface-name
+          - connection
+          - show
+          - id
+          - "{{ conn_name }}"
+      register: connection_check
+      changed_when: false
+      failed_when: false
+
+    - name: Display network configuration status
+      ansible.builtin.debug:
+        msg:
+          interface_exists: "{{ interface_check.rc == 0 }}"
+          connection_exists: "{{ connection_check.rc == 0 }}"
+          interface_matches: "{{ connection_check.rc == 0 and connection_check.stdout | trim == ifname }}"
+
+
+    - name: Validate network configuration
+      ansible.builtin.assert:
+        that:
+          - interface_check.rc == 0
+          - connection_check.rc == 0
+          - connection_check.stdout | trim == ifname
+        fail_msg: "Invalid interface or connection profile"
+        success_msg: "Network configuration verified"
+
+
+    - name: Verify interface existence
+      ansible.builtin.assert:
+        that:
+          - ifname in ansible_facts['interfaces']
+        fail_msg: "Interface {{ ifname }} does not exist"

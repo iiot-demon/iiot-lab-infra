@@ -1,6 +1,6 @@
 # OT services on VXLAN (insecure baseline)
 
-Use this local lifecycle instead of the legacy routed Ansible deployment.
+Use these local Ansible playbooks instead of the legacy routed deployment.
 It assumes Debian and Pi already have their underlay (192.168.10.2/24 and
 192.168.10.1/24), with OVS br-sim and vxlan0 (VNI 100) on both sides.
 Neither physical NIC is an OVS port. The OT subnet stays 172.30.88.0/24
@@ -10,7 +10,7 @@ There is no IP forwarding or NAT required on Debian for OT connectivity.
 
 ## Prerequisites
 - Docker Engine and Compose, OVS, Python 3, iproute2 and nsenter.
-- A trusted local checkout: endpoint scripts execute Python from it via sudo.
+- Ansible Core and a trusted local checkout: the playbooks execute the endpoint helper with become.
 - Stop the legacy simulation using its old deployment workflow and disable
   iiot-ovs-reconcile.timer before migrating. Do not mix the legacy routed
   manager with these scripts; both manage the same Compose project/ports.
@@ -23,24 +23,23 @@ There is no IP forwarding or NAT required on Debian for OT connectivity.
   env before recreating the broker. The existing gateway collector uses
   the correct OT device IPs already. Allow UDP 4789 only on the underlay
   between the two endpoints. VXLAN itself has no authentication/encryption.
-- Prepare simulation/.env from simulation/.env.example; OT_ENV_FILE can select
-  another file. OT_OVERLAY_MQTT_HOST defaults to 172.30.88.1.
-  No SIM_TOKEN is needed or accepted by the VXLAN override (old values are ignored).
-  The local simulation API is unauthenticated; keep the console bound to
-  127.0.0.1 and the device management interfaces on the private Docker bridge.
+- No .env file or SIM_TOKEN is required. Set local deployment values in
+  ot/host.ini. The simulation API is unauthenticated; keep the console bound
+  to 127.0.0.1 and management interfaces on the private Docker bridge.
   Do not expose this lab management plane to untrusted networks.
 - First startup builds a local image from a pinned device source revision on
   GitHub; GitHub and Python package registry connectivity are required.
 
-## Usage (from repository root)
+## Usage
 
-    ./ot/up.sh
-    ./ot/verify.sh
-    ./ot/verify-device.sh temperature
-    ./ot/attach-device.sh temperature
-    ./ot/down.sh
+    cd ot
+    ansible-playbook -i host.ini playbooks/up.yaml -K
+    ansible-playbook -i host.ini playbooks/verify.yaml -K
+    ansible-playbook -i host.ini playbooks/attach-device.yaml -K -e ot_service=temperature
+    ansible-playbook -i host.ini playbooks/verify-device.yaml -K -e ot_service=temperature
+    ansible-playbook -i host.ini playbooks/down.yaml -K
 
-The up script starts Compose using the existing files plus the VXLAN override,
+The up playbook starts Compose using the existing files plus the VXLAN override,
 then attaches and verifies all eight operational endpoints. The operational
 startup gate waits for ot0 with a connected OT route and no IPv4 default route.
 The management console and plant retain their Docker management interfaces;
@@ -49,18 +48,17 @@ removing all Docker networking would break the experiment management plane.
 
 The device inventory remains networking/ovs/topology.json. All veth
 interfaces use MTU 1450 (IPv4 underlay MTU 1500), static IPs and stable MACs.
-OT_OVS_BRIDGE, OT_OVS_TUNNEL and OT_MTU override local defaults.
-The scripts manage only device ports, never create/delete the bridge or
+Set bridge_name, tunnel_name and ot_mtu in host.ini to override defaults.
+The playbooks manage only device ports, never create/delete the bridge or
 tunnel or modify physical interfaces. down removes Compose containers and
 owned ports but leaves underlay and overlay intact.
 
-If a container restarts or is recreated, run ./ot/up.sh again or attach
-that service manually; Docker does not preserve the externally added
+If a container restarts or is recreated, run the up playbook again or use attach-device.yaml; Docker does not preserve the externally added
 interface across recreation. There is no background reconciler in this
-workflow. Stop a service before using ./ot/detach-device.sh SERVICE.
+workflow. Stop a service before using detach-device.yaml with -e ot_service=SERVICE.
 
 ## End-to-end verification
-verify.sh checks configuration, not reachability. From the Pi after assigning
+verify.yaml checks configuration, not reachability. From the Pi after assigning
 its overlay IP, test ping to 172.30.88.20 and TCP port 5020 (e.g.
 nc -vz 172.30.88.20 5020). Check the gateway collector logs and MQTT messages
 on the broker. If no traffic arrives, inspect UDP 4789 on the underlay.

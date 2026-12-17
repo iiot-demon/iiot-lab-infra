@@ -105,7 +105,7 @@ def attach(t, name, spec, pid):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["attach", "verify", "detach", "preflight"])
+    parser.add_argument("action", choices=["attach", "verify", "detach", "preflight", "preflight-down"])
     parser.add_argument("service", nargs="?")
     args = parser.parse_args()
     if os.geteuid() != 0:
@@ -115,12 +115,12 @@ def main():
         raise ValueError(f"Unknown OT service {args.service}")
     with open("/run/lock/iiot-ovs.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if args.action != "detach":
+        if args.action not in ("detach", "preflight-down"):
             validate_overlay(t)
         elif m.run("systemctl", "is-active", "--quiet", "iiot-ovs-reconcile.timer", check=False).returncode == 0:
             raise RuntimeError("Stop legacy OVS timer first")
         containers = m.project_containers(t)
-        if args.action == "preflight":
+        if args.action in ("preflight", "preflight-down"):
             for name, container in containers.items():
                 if "OT_LINK_MODE=vxlan" not in container["Config"].get("Env", []):
                     raise RuntimeError(f"{name}: legacy container exists; stop and remove the old simulation first")

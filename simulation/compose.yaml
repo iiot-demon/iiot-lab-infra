@@ -20,7 +20,14 @@ x-operational: &operational
           try:
               socket.if_nametoindex("ot0")
               routes = [line.split() for line in open("/proc/net/route").read().splitlines()[1:]]
-              if any(r[0] == "ot0" and r[1] == "000AA8C0" and r[2] == "01581EAC" for r in routes) and not any(r[1] == "00000000" for r in routes):
+              mode = os.environ.get("OT_LINK_MODE", "routed")
+              if mode == "vxlan":
+                  ready = any(r[0] == "ot0" and r[1] == "00581EAC" and r[2] == "00000000" for r in routes)
+                  with open("/sys/class/net/ot0/carrier") as carrier:
+                      ready = ready and carrier.read().strip() == "1"
+              else:
+                  ready = any(r[0] == "ot0" and r[1] == "000AA8C0" and r[2] == "01581EAC" for r in routes)
+              if ready and not any(r[1] == "00000000" for r in routes):
                   os.execvp(sys.argv[1], sys.argv[1:])
           except OSError:
               pass

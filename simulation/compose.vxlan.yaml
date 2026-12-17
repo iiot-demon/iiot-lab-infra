@@ -1,0 +1,29 @@
+# VXLAN baseline: preserve Docker management networking; OVS supplies ot0.
+services:
+  temperature:
+    environment:
+      OT_LINK_MODE: vxlan
+  level:
+    environment:
+      OT_LINK_MODE: vxlan
+  heater:
+    environment:
+      OT_LINK_MODE: vxlan
+  valve:
+    environment:
+      OT_LINK_MODE: vxlan
+  camera:
+    environment:
+      OT_LINK_MODE: vxlan
+      MQTT_HOST: ${OT_OVERLAY_MQTT_HOST:-172.30.88.1}
+  environment:
+    environment:
+      OT_LINK_MODE: vxlan
+      MQTT_HOST: ${OT_OVERLAY_MQTT_HOST:-172.30.88.1}
+  energy:
+    environment:
+      OT_LINK_MODE: vxlan
+      MQTT_HOST: ${OT_OVERLAY_MQTT_HOST:-172.30.88.1}
+  process-controller:
+    environment:
+      OT_LINK_MODE: vxlan

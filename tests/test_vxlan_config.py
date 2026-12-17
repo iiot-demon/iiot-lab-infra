@@ -26,12 +26,14 @@ class VxlanConfigTests(unittest.TestCase):
         self.assertIn("00581EAC", gate)
         self.assertIn("000AA8C0", gate)
 
-    def test_scripts_parse(self):
-        import subprocess
+    def test_playbooks_and_helper_parse(self):
         import py_compile
         import tempfile
-        for path in (ROOT / "ot").glob("*.sh"):
-            subprocess.run(["bash", "-n", str(path)], check=True)
+        self.assertFalse(list((ROOT / "ot").glob("*.sh")))
+        for name in ("up", "verify", "down", "attach-device", "verify-device", "detach-device"):
+            play = yaml.safe_load((ROOT / "ot/playbooks" / (name + ".yaml")).read_text())[0]
+            self.assertEqual("ot", play["hosts"])
+            self.assertTrue(play["tasks"])
         with tempfile.TemporaryDirectory() as tmp:
             py_compile.compile(str(ROOT / "ot/endpoints.py"), cfile=str(Path(tmp) / "endpoints.pyc"), doraise=True)
 

@@ -1,0 +1,60 @@
+---
+- name: Start OT simulation and attach devices to OVS
+  hosts: ot
+  connection: local
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../vars.yml
+  environment: "{{ ot_environment }}"
+
+  tasks:
+    - name: Check overlay and reject competing legacy deployment
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['preflight'] }}"
+      changed_when: false
+    - name: Validate Compose configuration
+      ansible.builtin.command:
+        argv: "{{ ot_compose_argv + ['config', '--quiet'] }}"
+      changed_when: false
+    - name: Check whether pinned simulation image exists
+      ansible.builtin.command:
+        argv: [docker, image, inspect, '{{ ot_image }}']
+      register: ot_image_check
+      changed_when: false
+      failed_when: ot_image_check.rc not in [0, 1]
+    - name: Build pinned tokenless simulation image
+      ansible.builtin.command:
+        argv: [docker, build, -t, '{{ ot_image }}', '{{ ot_image_source }}']
+      when: ot_image_check.rc != 0
+    - name: Start Compose services
+      ansible.builtin.command:
+        argv: "{{ ot_compose_argv + ['up', '-d'] }}"
+      register: ot_compose_up
+      changed_when: ot_compose_up.stderr is search('Created|Started|Recreated|Creating|Starting|Recreating')
+    - name: Attach operational endpoints
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['attach'] }}"
+      register: ot_attached
+      changed_when: "'[CHANGED]' in ot_attached.stdout"
+      until: ot_attached.rc == 0
+      retries: 5
+      delay: 2
+    - name: List running OT services
+      ansible.builtin.command:
+        argv: "{{ ot_compose_argv + ['ps', '--status', 'running', '--services'] }}"
+      register: ot_running
+      changed_when: false
+    - name: Verify all OT services are running
+      ansible.builtin.assert:
+        that:
+          - ot_expected_services | difference(ot_running.stdout_lines) | length == 0
+        fail_msg: "Missing services: {{ ot_expected_services | difference(ot_running.stdout_lines) }}"
+    - name: Verify all OVS endpoint attachments
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['verify'] }}"
+      register: ot_verified
+      changed_when: false
+    - name: Display verified endpoints
+      ansible.builtin.debug:
+        var: ot_verified.stdout_lines

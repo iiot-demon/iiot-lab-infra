@@ -1,0 +1,25 @@
+---
+- name: Stop OT simulation without touching the overlay
+  hosts: ot
+  connection: local
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../vars.yml
+  environment: "{{ ot_environment }}"
+
+  tasks:
+    - name: Reject competing legacy deployment before stopping containers
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['preflight-down'] }}"
+      changed_when: false
+    - name: Stop Compose services
+      ansible.builtin.command:
+        argv: "{{ ot_compose_argv + ['down'] }}"
+      register: ot_compose_down
+      changed_when: ot_compose_down.stderr is search('Removed|Stopped|Removing|Stopping')
+    - name: Remove owned OT endpoint ports
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['detach'] }}"
+      register: ot_detached
+      changed_when: "'[CHANGED]' in ot_detached.stdout"

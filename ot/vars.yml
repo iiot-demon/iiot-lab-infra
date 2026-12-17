@@ -1,0 +1,36 @@
+---
+ot_root: "{{ playbook_dir }}/../.."
+ot_compose_argv:
+  - docker
+  - compose
+  - --project-directory
+  - "{{ ot_root }}/simulation"
+  - -f
+  - "{{ ot_root }}/simulation/compose.yaml"
+  - -f
+  - "{{ ot_root }}/simulation/compose.insecure.yaml"
+  - -f
+  - "{{ ot_root }}/simulation/compose.vxlan.yaml"
+ot_endpoint_argv:
+  - python3
+  - "{{ ot_root }}/ot/endpoints.py"
+ot_environment:
+  OT_OVS_BRIDGE: "{{ bridge_name }}"
+  OT_OVS_TUNNEL: "{{ tunnel_name }}"
+  OT_MTU: "{{ ot_mtu | string }}"
+  OT_OVERLAY_MQTT_HOST: "{{ ot_mqtt_host }}"
+  OT_MQTT_PORT: "{{ ot_mqtt_port | string }}"
+  SIM_MANAGEMENT_PORT: "{{ sim_management_port | string }}"
+ot_image: iiot-ot-local:42c6f6b
+ot_image_source: "https://github.com/iiot-demon/iiot-lab-devices.git#42c6f6b71bb4698d3e0681e4da61cb564906bb30:simulation"
+ot_expected_services:
+  - temperature
+  - level
+  - heater
+  - valve
+  - camera
+  - environment
+  - energy
+  - process-controller
+  - plant
+  - management

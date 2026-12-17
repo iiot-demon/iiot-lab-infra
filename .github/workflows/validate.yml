@@ -22,6 +22,9 @@ jobs:
           for playbook in ansible/playbooks/*.yml; do
             ansible-playbook -i ansible/inventory.example.ini --syntax-check "$playbook"
           done
+          for playbook in ot/playbooks/*.yaml; do
+            ansible-playbook -i ot/host.ini --syntax-check "$playbook"
+          done
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,0 +1,33 @@
+---
+- name: Verify OT services and OVS attachments
+  hosts: ot
+  connection: local
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../vars.yml
+  environment: "{{ ot_environment }}"
+
+  tasks:
+    - name: Check overlay and reject competing legacy deployment
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['preflight'] }}"
+      changed_when: false
+    - name: List running OT services
+      ansible.builtin.command:
+        argv: "{{ ot_compose_argv + ['ps', '--status', 'running', '--services'] }}"
+      register: ot_running
+      changed_when: false
+    - name: Verify all OT services are running
+      ansible.builtin.assert:
+        that:
+          - ot_expected_services | difference(ot_running.stdout_lines) | length == 0
+        fail_msg: "Missing services: {{ ot_expected_services | difference(ot_running.stdout_lines) }}"
+    - name: Verify all OVS endpoint attachments
+      ansible.builtin.command:
+        argv: "{{ ot_endpoint_argv + ['verify'] }}"
+      register: ot_verified
+      changed_when: false
+    - name: Display verified endpoints
+      ansible.builtin.debug:
+        var: ot_verified.stdout_lines

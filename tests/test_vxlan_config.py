@@ -10,9 +10,12 @@ class VxlanConfigTests(unittest.TestCase):
         import json
         devices = json.loads((ROOT / "networking/ovs/topology.json").read_text())["devices"]
         override = yaml.safe_load((ROOT / "simulation/compose.vxlan.yaml").read_text())["services"]
-        self.assertEqual(set(devices), set(override))
-        for service in override.values():
-            self.assertEqual("vxlan", service["environment"]["OT_LINK_MODE"])
+        self.assertEqual(set(devices) | {"plant", "management"}, set(override))
+        for name, service in override.items():
+            self.assertEqual("", service["environment"]["SIM_TOKEN"])
+            self.assertEqual("1", service["environment"]["SIM_LOCAL_UNAUTHENTICATED"])
+            if name in devices:
+                self.assertEqual("vxlan", service["environment"]["OT_LINK_MODE"])
         for name in ("camera", "environment", "energy"):
             self.assertIn("172.30.88.1", override[name]["environment"]["MQTT_HOST"])
 

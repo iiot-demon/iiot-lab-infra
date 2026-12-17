@@ -1,29 +1,59 @@
-# VXLAN baseline: preserve Docker management networking; OVS supplies ot0.
+# Local VXLAN lab: no simulation API authentication; console stays localhost-only.
+x-local-image: &local-image
+  image: iiot-ot-local:42c6f6b
+  pull_policy: never
+x-local-env: &local-env
+  SIM_TOKEN: ""
+  SIM_LOCAL_UNAUTHENTICATED: "1"
 services:
   temperature:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
   level:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
   heater:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
   valve:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
   camera:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
       MQTT_HOST: ${OT_OVERLAY_MQTT_HOST:-172.30.88.1}
   environment:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
       MQTT_HOST: ${OT_OVERLAY_MQTT_HOST:-172.30.88.1}
   energy:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
       MQTT_HOST: ${OT_OVERLAY_MQTT_HOST:-172.30.88.1}
   process-controller:
+    <<: *local-image
     environment:
+      <<: *local-env
       OT_LINK_MODE: vxlan
+  plant:
+    <<: *local-image
+    environment:
+      <<: *local-env
+  management:
+    <<: *local-image
+    environment:
+      <<: *local-env

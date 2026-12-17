@@ -35,7 +35,7 @@ x-operational: &operational
       raise SystemExit("OVS attachment not ready; check iiot-ovs-reconcile or ot/up.sh")
 
 x-management: &management
-  SIM_TOKEN: ${SIM_TOKEN:?configure a private simulation token}
+  SIM_TOKEN: ${SIM_TOKEN:-}
   SIM_HOST_SUFFIX: -mgmt
 
 x-iot: &iot

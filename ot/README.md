@@ -23,9 +23,14 @@ There is no IP forwarding or NAT required on Debian for OT connectivity.
   env before recreating the broker. The existing gateway collector uses
   the correct OT device IPs already. Allow UDP 4789 only on the underlay
   between the two endpoints. VXLAN itself has no authentication/encryption.
-- Prepare simulation/.env from simulation/.env.example with a random private
-  SIM_TOKEN (e.g. openssl rand -hex 32); OT_ENV_FILE can select another file.
-  OT_OVERLAY_MQTT_HOST defaults to 172.30.88.1. Do not commit the env file.
+- Prepare simulation/.env from simulation/.env.example; OT_ENV_FILE can select
+  another file. OT_OVERLAY_MQTT_HOST defaults to 172.30.88.1.
+  No SIM_TOKEN is needed or accepted by the VXLAN override (old values are ignored).
+  The local simulation API is unauthenticated; keep the console bound to
+  127.0.0.1 and the device management interfaces on the private Docker bridge.
+  Do not expose this lab management plane to untrusted networks.
+- First startup builds a local image from a pinned device source revision on
+  GitHub; GitHub and Python package registry connectivity are required.
 
 ## Usage (from repository root)
 

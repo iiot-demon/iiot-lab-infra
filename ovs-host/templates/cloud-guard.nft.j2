@@ -1,0 +1,18 @@
+# Only manages the lab's own table; never flush the system ruleset.
+table inet iiot_cloud_guard
+flush table inet iiot_cloud_guard
+table inet iiot_cloud_guard {
+  chain ingress {
+    type filter hook prerouting priority -150; policy accept;
+    iifname "{{ cloud_bridge }}" ip saddr {{ cloud_peer_ip }} ip daddr {{ cloud_address.split('/')[0] }} tcp dport 1884 accept
+    ip daddr {{ cloud_address.split('/')[0] }} tcp dport 1884 counter drop
+  }
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname "{{ bridge_name }}" oifname "{{ cloud_bridge }}" counter drop
+    iifname "{{ cloud_bridge }}" oifname "{{ bridge_name }}" counter drop
+    iifname "{{ cloud_bridge }}" oifname != "br-iiot-cloud" counter drop
+    iifname "br-iiot-cloud" oifname != "br-iiot-cloud" ct state != { established, related } counter drop
+    oifname "br-iiot-cloud" iifname != "{{ cloud_bridge }}" iifname != "br-iiot-cloud" ct state != { established, related } counter drop
+  }
+}

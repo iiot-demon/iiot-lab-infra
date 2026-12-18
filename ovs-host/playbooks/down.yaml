@@ -1,14 +1,44 @@
 ---
-- name: Remove OVS networking
+- name: Remove overlays after stopping apps
   hosts: ovs
   gather_facts: false
   become: true
-
+  vars_files: [../vars.yml]
   tasks:
-    - name: Remove OVS bridge
+    - name: Require explicit shutdown confirmation
+      ansible.builtin.assert:
+        that: confirm_network_down | default(false) | bool
+    - name: Require cloud containers stopped
+      ansible.builtin.command: docker ps -q --filter label=com.docker.compose.project=iiot-cloud-s1
+      register: cloud_running
+      changed_when: false
+      failed_when: cloud_running.stdout | trim != '' or cloud_running.rc != 0
+    - name: Check OT ports are detached
       ansible.builtin.command:
-        argv:
-          - ovs-vsctl
-          - --if-exists
-          - del-br
-          - "{{ bridge_name }}"
+        argv: [ovs-vsctl, list-ports, "{{ bridge_name }}"]
+      register: ot_ports
+      changed_when: false
+      failed_when: false
+    - name: Require no OT devices attached
+      ansible.builtin.assert:
+        that: ot_ports.stdout_lines | difference([tunnel_name]) | length == 0
+    - name: Check persistent cloud address unit
+      ansible.builtin.stat:
+        path: /etc/systemd/system/iiot-cloud-overlay-address.service
+      register: address_unit
+    - name: Disable cloud address service
+      ansible.builtin.systemd_service:
+        name: iiot-cloud-overlay-address.service
+        enabled: false
+        state: stopped
+      when: address_unit.stat.exists
+    - name: Remove address unit
+      ansible.builtin.file:
+        path: /etc/systemd/system/iiot-cloud-overlay-address.service
+        state: absent
+    - name: Remove bridges
+      ansible.builtin.command:
+        argv: [ovs-vsctl, --if-exists, del-br, "{{ item.bridge }}"]
+      loop: "{{ overlays }}"
+    - name: Tear down guard
+      ansible.builtin.import_tasks: ../tasks/guard-down.yaml

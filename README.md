@@ -45,3 +45,7 @@ Debian invokes the Pi-local lifecycle over SSH via
 `./lab.sh gateway app|base|ovs verify|up|down`. See
 [gateway client](docs/gateway-client.md). The Pi static route remains
 172.30.88.0/24 via 192.168.10.3. Scenario 2 remains planned and not deployable.
+
+## Debian cloud VXLAN simulation
+
+See [local cloud VXLAN workflow](docs/cloud-vxlan.md) for the separate cloud network and coordinated Ansible deployment.

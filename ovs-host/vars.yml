@@ -1,0 +1,4 @@
+---
+overlays:
+  - {bridge: "{{ bridge_name }}", tunnel: "{{ tunnel_name }}", key: "{{ tunnel_key }}", address: "", mtu: 1450}
+  - {bridge: "{{ cloud_bridge }}", tunnel: "{{ cloud_tunnel }}", key: "{{ cloud_key }}", address: "{{ cloud_address }}", mtu: "{{ cloud_mtu }}"}

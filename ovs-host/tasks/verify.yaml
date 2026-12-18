@@ -1,0 +1,65 @@
+- name: Check whether bridge exists
+  ansible.builtin.command:
+    argv:
+      - ovs-vsctl
+      - br-exists
+      - "{{ overlay.bridge }}"
+  register: bridge_check
+  changed_when: false
+  failed_when: false
+
+- name: Check tunnel attachment
+  ansible.builtin.command:
+    argv:
+      - ovs-vsctl
+      - port-to-br
+      - "{{ overlay.tunnel }}"
+  register: port_check
+  changed_when: false
+  failed_when: false
+
+- name: Verify OVS topology
+  ansible.builtin.assert:
+    that:
+      - bridge_check.rc == 0
+      - port_check.rc == 0
+      - port_check.stdout | trim == overlay.bridge
+    fail_msg: "Invalid OVS topology"
+    success_msg: "OVS topology verified"
+
+- name: Check tunnel configuration
+  ansible.builtin.command:
+    argv:
+      - ovs-vsctl
+      - get
+      - Interface
+      - "{{ overlay.tunnel }}"
+      - "{{ item.property }}"
+  loop:
+    - property: type
+      expected: "{{ tunnel_type }}"
+
+    - property: options:local_ip
+      expected: "{{ tunnel_local_ip }}"
+
+    - property: options:remote_ip
+      expected: "{{ tunnel_remote_ip }}"
+
+    - property: options:key
+      expected: "{{ overlay.key }}"
+
+    - property: options:dst_port
+      expected: "{{ tunnel_dst_port }}"
+
+  register: tunnel_check
+  changed_when: false
+  failed_when: false
+
+- name: Verify tunnel configuration
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+      - item.stdout | trim | trim('"') == item.item.expected | string
+    fail_msg: "Invalid tunnel property: {{ item.item.property }}"
+    success_msg: "Verified {{ item.item.property }}"
+  loop: "{{ tunnel_check.results }}"

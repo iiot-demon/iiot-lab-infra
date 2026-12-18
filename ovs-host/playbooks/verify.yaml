@@ -1,72 +1,27 @@
 ---
-- name: Check Open vSwitch configuration
-  gather_facts: false
+- name: Verify both OVS overlays
   hosts: ovs
+  gather_facts: false
   become: true
-
+  vars_files: [../vars.yml]
   tasks:
-    - name: Check whether bridge exists
+    - name: Verify each overlay
+      ansible.builtin.include_tasks: ../tasks/verify.yaml
+      loop: "{{ overlays }}"
+      loop_control:
+        loop_var: overlay
+    - name: Require guard
+      ansible.builtin.import_tasks: ../tasks/guard-verify.yaml
+    - name: Inspect cloud address
       ansible.builtin.command:
-        argv:
-          - ovs-vsctl
-          - br-exists
-          - "{{ bridge_name }}"
-      register: bridge_check
+        argv: [ip, -4, -j, addr, show, dev, "{{ cloud_bridge }}"]
+      register: cloud_addr
       changed_when: false
-      failed_when: false
-
-    - name: Check tunnel attachment
-      ansible.builtin.command:
-        argv:
-          - ovs-vsctl
-          - port-to-br
-          - "{{ tunnel_name }}"
-      register: port_check
-      changed_when: false
-      failed_when: false
-
-    - name: Verify OVS topology
+    - name: Verify address and MTU
       ansible.builtin.assert:
         that:
-          - bridge_check.rc == 0
-          - port_check.rc == 0
-          - port_check.stdout | trim == bridge_name
-        fail_msg: "Invalid OVS topology"
-        success_msg: "OVS topology verified"
-
-    - name: Check tunnel configuration
-      ansible.builtin.command:
-        argv:
-          - ovs-vsctl
-          - get
-          - Interface
-          - "{{ tunnel_name }}"
-          - "{{ item.property }}"
-      loop:
-        - property: type
-          expected: "{{ tunnel_type }}"
-
-        - property: options:local_ip
-          expected: "{{ tunnel_local_ip }}"
-
-        - property: options:remote_ip
-          expected: "{{ tunnel_remote_ip }}"
-
-        - property: options:key
-          expected: "{{ tunnel_key }}"
-
-        - property: options:dst_port
-          expected: "{{ tunnel_dst_port }}"
-
-      register: tunnel_check
+          - (cloud_addr.stdout | from_json)[0].mtu == cloud_mtu | int
+          - (cloud_addr.stdout | from_json)[0].addr_info | selectattr('local', 'equalto', cloud_address.split('/')[0]) | selectattr('prefixlen', 'equalto', cloud_address.split('/')[1] | int) | list | length == 1
+    - name: Require persistent cloud address
+      ansible.builtin.command: systemctl is-enabled iiot-cloud-overlay-address.service
       changed_when: false
-      failed_when: false
-
-    - name: Verify tunnel configuration
-      ansible.builtin.assert:
-        that:
-          - item.rc == 0
-          - item.stdout | trim | trim('"') == item.item.expected | string
-        fail_msg: "Invalid tunnel property: {{ item.item.property }}"
-        success_msg: "Verified {{ item.item.property }}"
-      loop: "{{ tunnel_check.results }}"

@@ -1,48 +1,39 @@
 ---
-- name: Configure OVS networking
+- name: Configure OT and cloud VXLAN overlays
   hosts: ovs
   gather_facts: true
   become: true
-
+  vars_files: [../vars.yml]
   tasks:
-    - name: Verify underlay interface exists
+    - name: Require dedicated underlay route
+      ansible.builtin.command:
+        argv: [ip, -4, -j, route, get, "{{ tunnel_remote_ip }}"]
+      register: route
+      changed_when: false
+    - name: Check underlay and distinct overlays
       ansible.builtin.assert:
         that:
-          - ifname in ansible_facts['interfaces']
-        fail_msg: "Interface {{ ifname }} does not exist"
-
-    - name: Create OVS bridge
-      ansible.builtin.command:
-        argv:
-          - ovs-vsctl
-          - --may-exist
-          - add-br
-          - "{{ bridge_name }}"
-
-    - name: Create VXLAN tunnel
-      ansible.builtin.command:
-        argv:
-          - ovs-vsctl
-          - --may-exist
-          - add-port
-          - "{{ bridge_name }}"
-          - "{{ tunnel_name }}"
-          - "--"
-          - set
-          - Interface
-          - "{{ tunnel_name }}"
-          - "type={{ tunnel_type }}"
-          - "options:local_ip={{ tunnel_local_ip }}"
-          - "options:remote_ip={{ tunnel_remote_ip }}"
-          - "options:key={{ tunnel_key }}"
-          - "options:dst_port={{ tunnel_dst_port }}"
-
-    - name: Bring bridge up
-      ansible.builtin.command:
-        argv:
-          - ip
-          - link
-          - set
-          - dev
-          - "{{ bridge_name }}"
-          - up
+          - (route.stdout | from_json)[0].dev == ifname
+          - (route.stdout | from_json)[0].prefsrc == tunnel_local_ip
+          - "'gateway' not in (route.stdout | from_json)[0]"
+          - bridge_name != cloud_bridge
+          - tunnel_name != cloud_tunnel
+          - tunnel_key | int != cloud_key | int
+    - name: Install guard
+      ansible.builtin.import_tasks: ../tasks/guard-up.yaml
+    - name: Configure each overlay
+      ansible.builtin.include_tasks: ../tasks/up.yaml
+      loop: "{{ overlays }}"
+      loop_control:
+        loop_var: overlay
+    - name: Install persistent cloud address service
+      ansible.builtin.template:
+        src: ../templates/cloud-address.service.j2
+        dest: /etc/systemd/system/iiot-cloud-overlay-address.service
+        mode: '0644'
+    - name: Apply cloud overlay address
+      ansible.builtin.systemd_service:
+        name: iiot-cloud-overlay-address.service
+        enabled: true
+        daemon_reload: true
+        state: restarted

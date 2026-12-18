@@ -1,0 +1,19 @@
+---
+- name: Inspect existing tunnel placement
+  ansible.builtin.command:
+    argv: [ovs-vsctl, port-to-br, "{{ overlay.tunnel }}"]
+  register: existing_tunnel
+  changed_when: false
+  failed_when: existing_tunnel.rc == 0 and existing_tunnel.stdout | trim != overlay.bridge
+- name: Create OVS bridge
+  ansible.builtin.command:
+    argv: [ovs-vsctl, --may-exist, add-br, "{{ overlay.bridge }}"]
+- name: Configure VXLAN
+  ansible.builtin.command:
+    argv: [ovs-vsctl, --may-exist, add-port, "{{ overlay.bridge }}", "{{ overlay.tunnel }}", "--", set, Interface, "{{ overlay.tunnel }}", "type={{ tunnel_type }}", "options:local_ip={{ tunnel_local_ip }}", "options:remote_ip={{ tunnel_remote_ip }}", "options:key={{ overlay.key }}", "options:dst_port={{ tunnel_dst_port }}"]
+- name: Persist bridge MTU
+  ansible.builtin.command:
+    argv: [ovs-vsctl, set, Interface, "{{ overlay.bridge }}", "mtu_request={{ overlay.mtu }}"]
+- name: Bring overlay up
+  ansible.builtin.command:
+    argv: [ip, link, set, dev, "{{ overlay.bridge }}", mtu, "{{ overlay.mtu }}", up]

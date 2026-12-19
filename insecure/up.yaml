@@ -1,0 +1,40 @@
+---
+- name: Preflight the local Debian insecure lab inventory
+  hosts: localhost
+  gather_facts: false
+  any_errors_fatal: true
+  tags: [preflight]
+  tasks:
+    - name: Require each layer to target only the local Debian host
+      ansible.builtin.assert:
+        that:
+          - groups.get(item, []) == ['localhost']
+          - ansible_connection == 'local'
+        fail_msg: "Run from insecure/ using its ansible.cfg and the three layer inventories."
+      loop: [gateway, ovs, ot]
+
+    - name: Require consistent interface and OT overlay settings
+      ansible.builtin.assert:
+        that:
+          - >-
+            lookup('ansible.builtin.ini', item.key, section=item.left_section,
+                   file=playbook_dir + '/../' + item.left) ==
+            lookup('ansible.builtin.ini', item.key, section='ovs:vars',
+                   file=playbook_dir + '/../ovs-host/inventory.ini')
+        fail_msg: "Conflicting {{ item.key }} in {{ item.left }} and ovs-host/inventory.ini."
+      loop:
+        - {key: ifname, left: debian-host/host.ini, left_section: "gateway:vars"}
+        - {key: bridge_name, left: ot/host.ini, left_section: "ot:vars"}
+        - {key: tunnel_name, left: ot/host.ini, left_section: "ot:vars"}
+
+    - name: Validate underlay and device MTU before changes
+      ansible.builtin.assert:
+        that:
+          - sim_ip.split('/')[0] == tunnel_local_ip
+          - ot_mtu | int == 1450
+        fail_msg: "Ethernet IP must match the local tunnel endpoint and OT MTU must match the OVS lab default."
+
+- ansible.builtin.import_playbook: ../debian-host/playbooks/up.yaml
+- ansible.builtin.import_playbook: ../ovs-host/playbooks/up.yaml
+- ansible.builtin.import_playbook: ../ovs-host/playbooks/verify.yaml
+- ansible.builtin.import_playbook: ../ot/playbooks/up.yaml

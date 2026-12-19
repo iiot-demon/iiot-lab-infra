@@ -19,12 +19,19 @@ jobs:
       - name: Parse Ansible playbooks
         run: |
           pip install ansible-core
+          ansible-galaxy collection install -r requirements.yml
           for playbook in ansible/playbooks/*.yml; do
             ansible-playbook -i ansible/inventory.example.ini --syntax-check "$playbook"
           done
           for playbook in ot/playbooks/*.yaml; do
             ansible-playbook -i ot/host.ini --syntax-check "$playbook"
           done
+      - name: Validate combined local insecure playbook and preflight
+        working-directory: insecure
+        run: |
+          ansible-playbook --syntax-check up.yaml
+          ansible-playbook --list-hosts up.yaml
+          ansible-playbook --tags preflight up.yaml
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15

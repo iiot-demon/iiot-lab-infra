@@ -19,6 +19,11 @@
           - bridge_name != cloud_bridge
           - tunnel_name != cloud_tunnel
           - tunnel_key | int != cloud_key | int
+    - name: Enable the local OVS service
+      ansible.builtin.systemd_service:
+        name: openvswitch-switch
+        state: started
+        enabled: true
     - name: Install guard
       ansible.builtin.import_tasks: ../tasks/guard-up.yaml
     - name: Configure each overlay
@@ -26,6 +31,16 @@
       loop: "{{ overlays }}"
       loop_control:
         loop_var: overlay
+    - name: Discover installed ovs-vsctl executable for the systemd unit
+      ansible.builtin.command:
+        argv: [which, ovs-vsctl]
+      register: cloud_ovs_vsctl
+      changed_when: false
+    - name: Discover installed ip executable for the systemd unit
+      ansible.builtin.command:
+        argv: [which, ip]
+      register: cloud_ip_executable
+      changed_when: false
     - name: Install persistent cloud address service
       ansible.builtin.template:
         src: ../templates/cloud-address.service.j2

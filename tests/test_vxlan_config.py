@@ -6,6 +6,18 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 class VxlanConfigTests(unittest.TestCase):
+    def test_combined_insecure_startup(self):
+        import configparser
+        config = configparser.ConfigParser()
+        config.read(ROOT / "insecure/ansible.cfg")
+        self.assertEqual(["../debian-host/host.ini", "../ovs-host/inventory.ini", "../ot/host.ini"],
+                         [s.strip() for s in config["defaults"]["inventory"].split(",")])
+        plays = yaml.safe_load((ROOT / "insecure/up.yaml").read_text())
+        self.assertTrue(plays[0]["any_errors_fatal"])
+        self.assertEqual(["../debian-host/playbooks/up.yaml", "../ovs-host/playbooks/up.yaml",
+                          "../ovs-host/playbooks/verify.yaml", "../ot/playbooks/up.yaml"],
+                         [p["ansible.builtin.import_playbook"] for p in plays[1:]])
+
     def test_override_covers_operational_endpoints(self):
         import json
         devices = json.loads((ROOT / "networking/ovs/topology.json").read_text())["devices"]

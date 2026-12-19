@@ -13,7 +13,16 @@ network. Raspberry Pi retains the routed edge gateway and cloud integration.
 - Private Docker management network 172.30.89.0/24 remains separate.
 - No VLANs, enterprise identity or secure MQTT implementation yet.
 
-## Lifecycle
+## Complete local VXLAN startup
+
+Use the [insecure Ansible entry point](insecure/README.md) instead of the legacy routed workflow:
+
+```bash
+cd insecure
+ansible-playbook up.yaml -K
+```
+
+## Legacy lifecycle
 
 Stop the old routed Docker simulation **before updating the checkout**.
 See [migration and deployment](docs/deployment.md) for prerequisites.

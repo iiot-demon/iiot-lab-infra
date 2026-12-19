@@ -7,9 +7,9 @@ Before=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/sbin/ovs-vsctl --timeout=10 br-exists {{ cloud_bridge }}
-ExecStart=/usr/sbin/ip link set dev {{ cloud_bridge }} mtu {{ cloud_mtu }} up
-ExecStart=/usr/sbin/ip addr replace {{ cloud_address }} dev {{ cloud_bridge }}
+ExecStart={{ cloud_ovs_vsctl.stdout | trim }} --timeout=10 br-exists {{ cloud_bridge }}
+ExecStart={{ cloud_ip_executable.stdout | trim }} link set dev {{ cloud_bridge }} mtu {{ cloud_mtu }} up
+ExecStart={{ cloud_ip_executable.stdout | trim }} addr replace {{ cloud_address }} dev {{ cloud_bridge }}
 
 [Install]
 WantedBy=multi-user.target

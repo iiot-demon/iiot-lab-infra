@@ -6,20 +6,25 @@
   become: true
   vars_files:
     - ../vars.yml
-  environment: "{{ ot_environment }}"
+  pre_tasks:
+    - ansible.builtin.import_tasks: ../tasks/docker.yaml
 
   tasks:
-    - name: Reject competing legacy deployment before stopping containers
-      ansible.builtin.command:
-        argv: "{{ ot_endpoint_argv + ['preflight-down'] }}"
-      changed_when: false
-    - name: Stop Compose services
-      ansible.builtin.command:
-        argv: "{{ ot_compose_argv + ['down'] }}"
-      register: ot_compose_down
-      changed_when: ot_compose_down.stderr is search('Removed|Stopped|Removing|Stopping')
-    - name: Remove owned OT endpoint ports
-      ansible.builtin.command:
-        argv: "{{ ot_endpoint_argv + ['detach'] }}"
-      register: ot_detached
-      changed_when: "'[CHANGED]' in ot_detached.stdout"
+    - name: Run OT lifecycle against the selected local Docker socket
+      environment: "{{ ot_environment | combine({'DOCKER_HOST': ot_effective_docker_host, 'DOCKER_CONTEXT': ''}) }}"
+      block:
+        - name: Reject competing legacy deployment before stopping containers
+          ansible.builtin.command:
+            argv: "{{ ot_endpoint_argv + ['preflight-down'] }}"
+          changed_when: false
+        - name: Stop Compose services
+          become: "{{ not ot_docker_rootless | bool }}"
+          ansible.builtin.command:
+            argv: "{{ ot_compose_argv + ['down'] }}"
+          register: ot_compose_down
+          changed_when: ot_compose_down.stderr is search('Removed|Stopped|Removing|Stopping')
+        - name: Remove owned OT endpoint ports
+          ansible.builtin.command:
+            argv: "{{ ot_endpoint_argv + ['detach'] }}"
+          register: ot_detached
+          changed_when: "'[CHANGED]' in ot_detached.stdout"

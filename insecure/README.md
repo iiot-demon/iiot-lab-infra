@@ -17,6 +17,7 @@ telemetry after all hosts are ready.
 
 Configure the physical interface in both debian-host/host.ini and
 ovs-host/inventory.ini before first use. Stop any competing legacy deployment.
-The OT playbook retains its existing rootful Docker and pinned local image
-build-if-missing behavior; it does not migrate the Docker daemon or images.
+The OT playbook selects the invoking user's local Docker socket (rootless or
+rootful), while OVS attachments remain privileged. It retains the pinned local
+image build-if-missing behavior and does not migrate daemon data or images.
 No automatic rollback is performed after a failed stage.

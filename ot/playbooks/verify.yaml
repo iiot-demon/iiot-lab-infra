@@ -6,28 +6,33 @@
   become: true
   vars_files:
     - ../vars.yml
-  environment: "{{ ot_environment }}"
+  pre_tasks:
+    - ansible.builtin.import_tasks: ../tasks/docker.yaml
 
   tasks:
-    - name: Check overlay and reject competing legacy deployment
-      ansible.builtin.command:
-        argv: "{{ ot_endpoint_argv + ['preflight'] }}"
-      changed_when: false
-    - name: List running OT services
-      ansible.builtin.command:
-        argv: "{{ ot_compose_argv + ['ps', '--status', 'running', '--services'] }}"
-      register: ot_running
-      changed_when: false
-    - name: Verify all OT services are running
-      ansible.builtin.assert:
-        that:
-          - ot_expected_services | difference(ot_running.stdout_lines) | length == 0
-        fail_msg: "Missing services: {{ ot_expected_services | difference(ot_running.stdout_lines) }}"
-    - name: Verify all OVS endpoint attachments
-      ansible.builtin.command:
-        argv: "{{ ot_endpoint_argv + ['verify'] }}"
-      register: ot_verified
-      changed_when: false
-    - name: Display verified endpoints
-      ansible.builtin.debug:
-        var: ot_verified.stdout_lines
+    - name: Run OT lifecycle against the selected local Docker socket
+      environment: "{{ ot_environment | combine({'DOCKER_HOST': ot_effective_docker_host, 'DOCKER_CONTEXT': ''}) }}"
+      block:
+        - name: Check overlay and reject competing legacy deployment
+          ansible.builtin.command:
+            argv: "{{ ot_endpoint_argv + ['preflight'] }}"
+          changed_when: false
+        - name: List running OT services
+          become: "{{ not ot_docker_rootless | bool }}"
+          ansible.builtin.command:
+            argv: "{{ ot_compose_argv + ['ps', '--status', 'running', '--services'] }}"
+          register: ot_running
+          changed_when: false
+        - name: Verify all OT services are running
+          ansible.builtin.assert:
+            that:
+              - ot_expected_services | difference(ot_running.stdout_lines) | length == 0
+            fail_msg: "Missing services: {{ ot_expected_services | difference(ot_running.stdout_lines) }}"
+        - name: Verify all OVS endpoint attachments
+          ansible.builtin.command:
+            argv: "{{ ot_endpoint_argv + ['verify'] }}"
+          register: ot_verified
+          changed_when: false
+        - name: Display verified endpoints
+          ansible.builtin.debug:
+            var: ot_verified.stdout_lines

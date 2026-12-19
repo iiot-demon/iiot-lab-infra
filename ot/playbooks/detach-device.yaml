@@ -6,24 +6,28 @@
   become: true
   vars_files:
     - ../vars.yml
-  environment: "{{ ot_environment }}"
+  pre_tasks:
+    - ansible.builtin.import_tasks: ../tasks/docker.yaml
 
   tasks:
-    - name: Require OT service name
-      ansible.builtin.assert:
-        that:
-          - ot_service is defined
-          - ot_service | default('') | length > 0
-        fail_msg: "Pass -e ot_service=temperature"
-    - name: Reject competing legacy deployment
-      ansible.builtin.command:
-        argv: "{{ ot_endpoint_argv + ['preflight-down'] }}"
-      changed_when: false
-    - name: detach selected endpoint
-      ansible.builtin.command:
-        argv: "{{ ot_endpoint_argv + ['detach', ot_service] }}"
-      register: ot_device_result
-      changed_when: "'[CHANGED]' in ot_device_result.stdout"
-    - name: Display endpoint result
-      ansible.builtin.debug:
-        var: ot_device_result.stdout_lines
+    - name: Run OT lifecycle against the selected local Docker socket
+      environment: "{{ ot_environment | combine({'DOCKER_HOST': ot_effective_docker_host, 'DOCKER_CONTEXT': ''}) }}"
+      block:
+        - name: Require OT service name
+          ansible.builtin.assert:
+            that:
+              - ot_service is defined
+              - ot_service | default('') | length > 0
+            fail_msg: "Pass -e ot_service=temperature"
+        - name: Reject competing legacy deployment
+          ansible.builtin.command:
+            argv: "{{ ot_endpoint_argv + ['preflight-down'] }}"
+          changed_when: false
+        - name: detach selected endpoint
+          ansible.builtin.command:
+            argv: "{{ ot_endpoint_argv + ['detach', ot_service] }}"
+          register: ot_device_result
+          changed_when: "'[CHANGED]' in ot_device_result.stdout"
+        - name: Display endpoint result
+          ansible.builtin.debug:
+            var: ot_device_result.stdout_lines

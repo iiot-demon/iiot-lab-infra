@@ -1,0 +1,60 @@
+---
+# Resolve the invoking user's local Docker endpoint before escalating.
+- name: Determine selected Docker context as the invoking user
+  become: false
+  ansible.builtin.command:
+    argv: [docker, context, show]
+  register: ot_context
+  changed_when: false
+
+- name: Resolve explicit Docker socket
+  ansible.builtin.set_fact:
+    ot_effective_docker_host: >-
+      {{ ot_docker_host | default('') or
+         (lookup('ansible.builtin.env', 'DOCKER_HOST')
+          if not lookup('ansible.builtin.env', 'DOCKER_CONTEXT') else '') }}
+
+- name: Inspect selected user context
+  become: false
+  ansible.builtin.command:
+    argv: [docker, context, inspect, "{{ ot_context.stdout | trim }}"]
+  register: ot_context_info
+  changed_when: false
+  when: not ot_effective_docker_host
+
+- name: Use selected context's socket
+  ansible.builtin.set_fact:
+    ot_effective_docker_host: "{{ (ot_context_info.stdout | from_json)[0].Endpoints.docker.Host }}"
+  when: not ot_effective_docker_host
+
+- name: Require a local Unix Docker socket for host namespace attachment
+  ansible.builtin.assert:
+    that:
+      - ot_effective_docker_host is match('^unix:///[^\n]+$')
+    fail_msg: "OT requires a local Docker daemon, not a remote Docker context. Set ot_docker_host to a local unix:// socket if necessary."
+
+- name: Verify the selected Docker daemon from the privileged endpoint helper
+  ansible.builtin.command:
+    argv: [docker, info, --format, "{{ '{{json .SecurityOptions}}' }}"]
+  environment:
+    DOCKER_HOST: "{{ ot_effective_docker_host }}"
+    DOCKER_CONTEXT: ""
+  register: ot_docker_info
+  changed_when: false
+  failed_when: false
+
+- name: Require reachable Docker daemon
+  ansible.builtin.assert:
+    that: ot_docker_info.rc == 0
+    fail_msg: >-
+      Docker {{ ot_effective_docker_host }} is unavailable: {{ ot_docker_info.stderr }}.
+      For rootless Docker, run systemctl --user status docker as the application user
+      and select the correct user context. For rootful Docker, check sudo systemctl status docker.
+
+- name: Determine whether application Docker commands need root
+  ansible.builtin.set_fact:
+    ot_docker_rootless: "{{ 'name=rootless' in (ot_docker_info.stdout | from_json | default([], true)) }}"
+
+- name: Report selected OT Docker daemon
+  ansible.builtin.debug:
+    msg: "OT Docker: {{ ot_effective_docker_host }} (rootless={{ ot_docker_rootless }}); OVS attachment remains privileged."

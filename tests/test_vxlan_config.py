@@ -46,6 +46,17 @@ class VxlanConfigTests(unittest.TestCase):
             play = yaml.safe_load((ROOT / "ot/playbooks" / (name + ".yaml")).read_text())[0]
             self.assertEqual("ot", play["hosts"])
             self.assertTrue(play["tasks"])
+            self.assertEqual("../tasks/docker.yaml", play["pre_tasks"][0]["ansible.builtin.import_tasks"])
+            block = play["tasks"][0]
+            self.assertIn("ot_effective_docker_host", block["environment"])
+            for task in block["block"]:
+                if "ot_compose_argv" in str(task) or "[docker," in str(task):
+                    # Endpoint commands remain privileged; only Docker application tasks switch user.
+                    if "ot_compose_argv" in str(task):
+                        self.assertIn("ot_docker_rootless", task["become"])
+        selection = yaml.safe_load((ROOT / "ot/tasks/docker.yaml").read_text())
+        self.assertFalse(selection[0]["become"])
+        self.assertTrue(any("local Unix Docker socket" in task["name"] for task in selection))
         with tempfile.TemporaryDirectory() as tmp:
             py_compile.compile(str(ROOT / "ot/endpoints.py"), cfile=str(Path(tmp) / "endpoints.pyc"), doraise=True)
 

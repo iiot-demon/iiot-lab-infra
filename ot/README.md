@@ -10,6 +10,13 @@ There is no IP forwarding or NAT required on Debian for OT connectivity.
 
 ## Prerequisites
 - Docker Engine and Compose, OVS, Python 3, iproute2 and nsenter.
+- Run as the normal Docker user with `-K`. OT resolves the same local Unix
+  socket selected by that user's Docker context/environment, including rootless
+  Docker. An explicit `ot_docker_host=unix:///run/user/1000/docker.sock` inventory
+  override is supported (use your actual UID). Remote Docker is not supported.
+  Compose/image commands run as the user for rootless Docker; host OVS and PID
+  namespace attachment still require root. The daemon must already be running.
+  No Docker daemon is started or switched automatically.
 - Ansible Core and a trusted local checkout: the playbooks execute the endpoint helper with become.
 - Stop the legacy simulation using its old deployment workflow and disable
   iiot-ovs-reconcile.timer before migrating. Do not mix the legacy routed

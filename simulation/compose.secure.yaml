@@ -2,6 +2,7 @@
 services:
   temperature:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -67,6 +68,7 @@ services:
         create_host_path: false
   level:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -132,6 +134,7 @@ services:
         create_host_path: false
   heater:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -197,6 +200,7 @@ services:
         create_host_path: false
   valve:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -262,6 +266,7 @@ services:
         create_host_path: false
   camera:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -328,6 +333,7 @@ services:
         create_host_path: false
   environment:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -394,6 +400,7 @@ services:
         create_host_path: false
   energy:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -460,6 +467,7 @@ services:
         create_host_path: false
   plant:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -499,6 +507,7 @@ services:
         create_host_path: false
   process-controller:
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'
@@ -534,6 +543,7 @@ services:
       management:
         ipv4_address: 172.30.89.10
     image: iiot-ot-pki:local
+    cap_drop: [NET_RAW]
     pull_policy: never
     environment:
       SIM_LOCAL_UNAUTHENTICATED: '0'

@@ -530,6 +530,9 @@ services:
       bind:
         create_host_path: false
   management:
+    networks: !override
+      management:
+        ipv4_address: 172.30.89.10
     image: iiot-ot-pki:local
     pull_policy: never
     environment:
@@ -570,3 +573,8 @@ services:
         create_host_path: false
     ports:
     - 127.0.0.1:8080:8080/tcp
+
+networks:
+  management: !override
+    external: true
+    name: iiot-s2-management

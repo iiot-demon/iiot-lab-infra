@@ -7,13 +7,14 @@ unset COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_FILE COMPOSE_ENV_FILES
 export COMPOSE_DISABLE_ENV_FILE=1
 unset DOCKER_CONTEXT
 export DOCKER_HOST=unix:///var/run/docker.sock
-export OT_OVS_BRIDGE=br-sim OT_OVS_TUNNEL=vxlan0 OT_MTU=1450 OT_OVERLAY_MQTT_HOST=172.30.88.1 OT_MQTT_PORT=1883
+export OT_OVS_BRIDGE=br-sim OT_OVS_TUNNEL=vxlan0 IIOT_S2_VLAN=1 OT_MTU=1446 OT_OVERLAY_MQTT_HOST=172.30.88.1 OT_MQTT_PORT=1883
 compose=(docker compose --project-directory "$root/simulation" -f "$root/simulation/compose.yaml" -f "$root/simulation/compose.vxlan.yaml" -f "$root/simulation/compose.secure.yaml")
 endpoints=(python3 "$root/ot/endpoints.py")
 preflight() {
   : "${IIOT_PKI_DIR:?Set private infra bundle}" "${IIOT_DEVICES_REPO:?Set absolute devices checkout path}"
   [[ -f "$IIOT_DEVICES_REPO/simulation/modbus_tls.py" ]] || { echo "Devices checkout needs the PKI implementation." >&2; return 1; }
   python3 "$root/secure/check-pki.py" temperature-modbus level-modbus heater-modbus valve-modbus temperature-http level-http heater-http valve-http camera-http environment-http energy-http camera-mqtt environment-mqtt energy-mqtt process-controller plant-http management-http simulation-token
+  systemctl is-active --quiet iiot-s2.service iiot-s2-links.service
   "${endpoints[@]}" preflight
   # Endpoint helper recognizes the existing project by name. Never recreate an
   # insecure container implicitly: require a deliberate down first.

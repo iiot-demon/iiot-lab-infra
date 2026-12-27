@@ -1,0 +1,11 @@
+# Run discovery as the invoking Docker user, even in a privileged host play.
+- name: Discover the existing Debian Docker daemon
+  ansible.builtin.command:
+    argv: [python3, "{{ (inventory_dir + '/../networking/ovs/rootless.py') | realpath }}", discover]
+  become: false
+  register: docker_target
+  changed_when: false
+
+- name: Preserve the selected local Docker endpoint
+  ansible.builtin.set_fact:
+    iiot_docker: "{{ (docker_target.stdout | from_json) }}"

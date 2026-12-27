@@ -1,0 +1,11 @@
+network_templates: "{{ (inventory_dir + '/../secure/network/templates') | realpath }}"
+local_bridge: "br-iiot-mgmt"
+local_pvid: "50"
+local_subnet: "172.30.89.0/24"
+local_network: "iiot-s2-management"
+shared_ports:
+  - {port: vxlan0, mode: trunk, vids: '10,20,30'}
+  - {port: vxlan1, mode: trunk, vids: '60'}
+  - {port: br-sim, mode: access, vids: "4094"}
+  - {port: br-cloud, mode: access, vids: '60'}
+router_ports: []

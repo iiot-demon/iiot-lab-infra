@@ -1,5 +1,20 @@
 # IIoT Lab Infrastructure
 
+## Staged startup on the Debian VM
+
+Run the parent project's `bash up.sh prepare`, `bash up.sh` (insecure)
+or `bash up.sh secure` from the Debian console as the Docker user.
+This repository owns Debian preparation, OT teardown, and secure networking.
+It uses your existing local Docker context for both OT and cloud.
+No system Docker installation is needed for rootless deployments.
+
+    net=(-i debian-host/host.ini -i ovs-host/inventory.ini)
+    ansible-playbook "${net[@]}" prepare.yaml -K
+    # Network maintenance only after stopping OT and checking the Pi
+    ansible-playbook "${net[@]}" secure/network/debian-up.yaml -K
+    ansible-playbook "${net[@]}" secure/network/debian-verify.yaml -K
+
+
 Debian VM hosts the autonomous simulated factory. The operational network is
 owned by Open vSwitch; Docker manages applications and the private experiment
 network. Raspberry Pi retains the routed edge gateway and cloud integration.

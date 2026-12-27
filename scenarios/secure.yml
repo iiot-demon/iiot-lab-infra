@@ -11,3 +11,8 @@ requires:
   - tests_demonstrating_denied_cross_zone_access
   - managed_switch_or_virtual_vlan_trunk_where_appropriate
 note: A VLAN label alone is not isolation and Compose alone cannot enforce the Pi firewall.
+
+pki_transport:
+  status: implemented_requires_live_acceptance
+  entrypoint: secure/lifecycle.sh
+  note: PKI transport profile is separate from the unfinished full security scenario.

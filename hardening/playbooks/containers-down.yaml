@@ -1,0 +1,38 @@
+---
+- name: Scenario 2 container hardening
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files: [../containers/vars.yml]
+  environment: "{{ iiot_env }}"
+  tasks:
+    - name: Require explicit private bundle and local execution
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all == ['localhost']
+          - ansible_connection == 'local'
+          - iiot_pki_dir is match('^/')
+          - not ansible_check_mode
+    - ansible.builtin.import_tasks: ../containers/daemon.yaml
+    - name: Remove only secure OT containers (preserve volumes)
+      ansible.builtin.command:
+        argv: "{{ iiot_compose + ['down'] }}"
+      changed_when: true
+    - name: Remove OT veth ports
+      ansible.builtin.command:
+        argv: "{{ iiot_host_prefix + ['python3', iiot_checkout + '/ot/endpoints.py', 'detach'] }}"
+      become: true
+      changed_when: true
+    - name: Inspect monitor timer
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ iiot_monitor_name }}.timer"
+      register: iiot_monitor_timer
+      become: true
+    - name: Disable secure runtime monitoring
+      ansible.builtin.systemd_service:
+        name: "{{ iiot_monitor_name }}.timer"
+        state: stopped
+        enabled: false
+      become: true
+      when: iiot_monitor_timer.stat.exists

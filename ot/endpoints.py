@@ -11,15 +11,28 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "networking" / "ovs"))
 import manager as m
+import rootless
 
 BRIDGE = os.environ.get("OT_OVS_BRIDGE", "br-sim")
 TUNNEL = os.environ.get("OT_OVS_TUNNEL", "vxlan0")
 MTU = int(os.environ.get("OT_MTU", "1450"))
 
 
+SECURE = os.environ.get("IIOT_S2_VLAN") == "1"
+ROOTLESS = os.environ.get("IIOT_ROOTLESS_DOCKER") == "1"
+
+
 def topology():
     t = m.topology(ROOT / "networking" / "ovs" / "topology.json")
     t["bridge"] = BRIDGE
+    if SECURE:
+        for name, spec in t["devices"].items():
+            suffix = int(spec["ip"].split(".")[-1].split("/")[0])
+            vlan = 20 if name == "process-controller" else 30 if suffix >= 50 else 10
+            subnet = 88 if vlan == 10 else vlan
+            spec.update(vlan=vlan, ip=f"172.30.{subnet}.{suffix}/24", ofport=1000+suffix,
+                        route="172.30.20.40/32" if vlan == 10 else "172.30.88.0/24",
+                        via=f"172.30.{subnet}.1")
     return t
 
 
@@ -34,6 +47,15 @@ def validate_overlay(t):
         raise RuntimeError("Expected VXLAN interface")
     if int(m.value("Interface", TUNNEL, "ofport")) <= 0:
         raise RuntimeError("VXLAN interface has no operational OpenFlow port")
+    owner = m.value("Port", TUNNEL, "external_ids")
+    if SECURE:
+        if (m.value("Port", TUNNEL, "vlan_mode") != "trunk" or
+                m.value("Port", TUNNEL, "trunks") != "[10, 20, 30]" or
+                "iiot_s2" not in owner or MTU != 1446):
+            raise RuntimeError("Run Scenario 2 debian-up.yaml before attaching devices")
+        m.out("systemctl", "is-active", "--quiet", "iiot-s2-links.service")
+    elif "iiot_s2" in owner:
+        raise RuntimeError("Remove Scenario 2 VLANs before using the flat simulation")
     if not 576 <= MTU <= 1450:
         raise ValueError("Expected OT_MTU between 576 and 1450 for a 1500-byte IPv4 underlay")
 
@@ -54,7 +76,17 @@ def attached(t, spec, pid):
     bridge = m.ovs("port-to-br", port, check=False)
     if bridge.returncode or bridge.stdout.strip() != BRIDGE or not m.port_owned(port):
         return False
-    if m.value("Port", port, "tag") != "[]" or m.value("Port", port, "trunks") != "[]":
+    if SECURE:
+        if (m.value("Port", port, "tag") != str(spec["vlan"]) or
+                m.value("Port", port, "vlan_mode") != "access" or
+                m.value("Port", port, "protected") != "true" or
+                m.value("Port", port, "trunks") != "[]" or
+                int(m.value("Interface", port, "ofport")) != spec["ofport"]):
+            raise RuntimeError(f"Incorrect Scenario 2 access port: {port}")
+        routes = json.loads(m.ns(pid, "ip", "-4", "-j", "route", "show", "exact", spec["route"]))
+        if len(routes) != 1 or routes[0].get("gateway") != spec["via"] or routes[0].get("dev") != "ot0":
+            return False
+    elif m.value("Port", port, "tag") != "[]" or m.value("Port", port, "trunks") != "[]":
         raise RuntimeError(f"Unexpected VLAN configuration on {port}")
     addresses = json.loads(m.ns(pid, "ip", "-4", "-j", "addr", "show", "dev", "ot0"))
     if {f"{a['local']}/{a['prefixlen']}" for i in addresses for a in i["addr_info"]} != {spec["ip"]}:
@@ -90,10 +122,17 @@ def attach(t, name, spec, pid):
         # No default IPv4 route or route to the physical underlay.
         for route in json.loads(m.ns(pid, "ip", "-4", "-j", "route", "show", "default")):
             m.ns(pid, "ip", "-4", "route", "del", "default", "dev", route["dev"])
-        m.ovs("add-port", BRIDGE, port, "--", "set", "Port", port,
-              f"external_ids:{m.TAG}={m.OWNER}")
+        options = [f"external_ids:{m.TAG}={m.OWNER}"]
+        if SECURE:
+            options += ["vlan_mode=access", f"tag={spec['vlan']}", "protected=true",
+                        "--", "set", "Interface", port, f"ofport_request={spec['ofport']}"]
+        m.ovs("add-port", BRIDGE, port, "--", "set", "Port", port, *options)
+        if SECURE and int(m.value("Interface", port, "ofport")) != spec["ofport"]:
+            raise RuntimeError(f"Reserved OpenFlow port unavailable for {name}")
         m.out("ip", "link", "set", port, "up")
         m.ns(pid, "ip", "link", "set", "ot0", "up")
+        if SECURE:
+            m.ns(pid, "ip", "route", "add", spec["route"], "via", spec["via"], "dev", "ot0")
         if not attached(t, spec, pid):
             raise RuntimeError(f"{name}: attachment did not converge")
         m.log("CHANGED", f"{name}: {spec['ip']} attached to {BRIDGE}")
@@ -119,6 +158,7 @@ def main():
             validate_overlay(t)
         elif m.run("systemctl", "is-active", "--quiet", "iiot-ovs-reconcile.timer", check=False).returncode == 0:
             raise RuntimeError("Stop legacy OVS timer first")
+        config = rootless.load_config(os.environ.get("DOCKER_HOST")) if ROOTLESS else None
         containers = m.project_containers(t)
         if args.action in ("preflight", "preflight-down"):
             for name, container in containers.items():
@@ -137,6 +177,8 @@ def main():
                 continue
             if not pid:
                 raise RuntimeError(f"{name}: container not running")
+            if config:
+                rootless.validate_container(pid, config)
             if "OT_LINK_MODE=vxlan" not in container["Config"].get("Env", []):
                 raise RuntimeError(f"{name}: not started with the VXLAN Compose override")
             if args.action == "attach":

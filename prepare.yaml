@@ -1,0 +1,74 @@
+---
+- name: Prepare Debian using the current user's local Docker context
+  hosts: gateway
+  gather_facts: false
+  tasks:
+    - ansible.builtin.assert:
+        that:
+          - groups['all'] == ['localhost'] and ansible_connection == 'local'
+          - lookup('env','SSH_CONNECTION') == ''
+          - ifname == lookup('ansible.builtin.ini', 'ifname', section='ovs:vars', file=playbook_dir + '/ovs-host/inventory.ini')
+          - ifname == lookup('ansible.builtin.ini', 'ifname', section='gateway:vars', file=playbook_dir + '/debian-host/host.ini')
+          - sim_ip == tunnel_local_ip + '/24'
+        fail_msg: Run from the Debian VM console with matching Ethernet inventories.
+    - name: Require a dedicated Ethernet NIC without a default route
+      ansible.builtin.command: ip -4 route show default dev {{ ifname }}
+      register: route
+      changed_when: false
+      failed_when: route.rc != 0 or route.stdout != ''
+    - name: Check Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+    - name: Resolve selected local endpoint
+      ansible.builtin.command:
+        argv: [docker, context, inspect, --format, "{{ '{{.Endpoints.docker.Host}}' }}"]
+      register: selected
+      changed_when: false
+    - ansible.builtin.set_fact:
+        endpoint: "{{ (lookup('env','DOCKER_HOST') if not lookup('env','DOCKER_CONTEXT') else '') or selected.stdout }}"
+    - ansible.builtin.assert:
+        that: endpoint.startswith('unix:///')
+        fail_msg: Choose a local Docker context for the Debian lab.
+    - name: Check selected daemon as its owner
+      ansible.builtin.command: docker info
+      register: docker_check
+      changed_when: false
+      failed_when: false
+    - name: Start the existing user Docker service when its socket is unavailable
+      ansible.builtin.systemd_service:
+        name: docker.service
+        scope: user
+        state: started
+      when:
+        - docker_check.rc != 0
+        - endpoint == 'unix:///run/user/' + lookup('pipe','id -u') + '/docker.sock'
+    - ansible.builtin.import_tasks: secure/network/tasks/docker-target.yaml
+    - name: Start the installed OVS service
+      ansible.builtin.systemd_service:
+        name: openvswitch-switch.service
+        state: started
+      become: true
+    - name: Check for installed secure policy
+      ansible.builtin.stat:
+        path: /etc/iiot-s2.nft
+      register: s2_policy
+    - name: Refuse implicit downgrade
+      when: lab_mode | default('prepare') == 'insecure'
+      block:
+        - ansible.builtin.command: docker ps -aq --filter label=iiot.pki-generation
+          register: secured
+          changed_when: false
+        - ansible.builtin.assert:
+            that: not s2_policy.stat.exists and not secured.stdout
+            fail_msg: "Debian Scenario 2 detected. Run bash up.sh secure or explicitly roll back first."
+    - name: Check the current underlay before reaching the Pi
+      ansible.builtin.command: ip -4 -o addr show dev {{ ifname }}
+      register: addresses
+      changed_when: false
+    - name: Do not replace addresses belonging to another network
+      ansible.builtin.assert:
+        that: not addresses.stdout or (' ' + sim_ip + ' ') in addresses.stdout
+        fail_msg: Verify that the configured Ethernet NIC is exclusively for this lab.
+- import_playbook: debian-host/playbooks/up.yaml
+  when: "(' ' + sim_ip + ' ') not in addresses.stdout"
+- import_playbook: debian-host/playbooks/verify.yaml

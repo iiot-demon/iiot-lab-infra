@@ -22,7 +22,10 @@ x-operational: &operational
               routes = [line.split() for line in open("/proc/net/route").read().splitlines()[1:]]
               mode = os.environ.get("OT_LINK_MODE", "routed")
               if mode == "vxlan":
-                  ready = any(r[0] == "ot0" and r[1] == "00581EAC" and r[2] == "00000000" for r in routes)
+                  if os.environ.get("IIOT_TLS_REQUIRED") == "1":
+                      ready = any(r[0] == "ot0" and r[2] != "00000000" for r in routes)
+                  else:
+                      ready = any(r[0] == "ot0" and r[1] == "00581EAC" and r[2] == "00000000" for r in routes)
                   with open("/sys/class/net/ot0/carrier") as carrier:
                       ready = ready and carrier.read().strip() == "1"
               else:

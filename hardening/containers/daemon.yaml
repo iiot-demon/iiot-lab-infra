@@ -1,0 +1,19 @@
+- name: Discover the existing Debian Docker daemon
+  ansible.builtin.command:
+    argv: [python3, "{{ iiot_checkout }}/networking/ovs/rootless.py", discover]
+  register: iiot_docker_result
+  changed_when: false
+- ansible.builtin.set_fact:
+    iiot_docker: "{{ iiot_docker_result.stdout | from_json }}"
+- name: Ensure the rootless workload is managed by its owning user
+  ansible.builtin.command: id -u
+  register: iiot_uid
+  changed_when: false
+- ansible.builtin.assert:
+    that:
+      - not iiot_docker.rootless or iiot_uid.stdout | int == iiot_docker.uid | int
+    fail_msg: Run secure application deployment as the rootless Docker user, not sudo.
+- name: Refuse existing insecure OT containers
+  ansible.builtin.command:
+    argv: "{{ iiot_docker_prefix + ['python3', iiot_runtime_helper, 'profile', 'iiot-ot-simulation'] }}"
+  changed_when: false

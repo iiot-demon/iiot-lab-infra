@@ -1,5 +1,750 @@
-# RESERVED for Scenario 2. This is intentionally NOT deployed as security hardening.
-# A secure deployment requires enforced OT/IT segregation, gateway allowlisting,
-# and a verified collector path. Changing Compose alone is insufficient.
-# See networking/secure/README.md.
-services: {}
+# Scenario 2 PKI transport; use Ansible secure lifecycle only.
+services:
+  temperature:
+    user: "21001:21001"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MODBUS_TLS_DIR: /run/iiot-pki/modbus
+      MODBUS_BIND: 172.30.88.20
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-modbus/ca.pem
+      target: /run/iiot-pki/modbus/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-modbus/peer-ca.pem
+      target: /run/iiot-pki/modbus/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-modbus/cert.pem
+      target: /run/iiot-pki/modbus/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/temperature/temperature-modbus/key.pem
+      target: /run/iiot-pki/modbus/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  level:
+    user: "21002:21002"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MODBUS_TLS_DIR: /run/iiot-pki/modbus
+      MODBUS_BIND: 172.30.88.21
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-modbus/ca.pem
+      target: /run/iiot-pki/modbus/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-modbus/peer-ca.pem
+      target: /run/iiot-pki/modbus/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-modbus/cert.pem
+      target: /run/iiot-pki/modbus/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/level/level-modbus/key.pem
+      target: /run/iiot-pki/modbus/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  heater:
+    user: "21003:21003"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MODBUS_TLS_DIR: /run/iiot-pki/modbus
+      MODBUS_BIND: 172.30.88.30
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-modbus/ca.pem
+      target: /run/iiot-pki/modbus/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-modbus/peer-ca.pem
+      target: /run/iiot-pki/modbus/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-modbus/cert.pem
+      target: /run/iiot-pki/modbus/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/heater/heater-modbus/key.pem
+      target: /run/iiot-pki/modbus/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  valve:
+    user: "21004:21004"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MODBUS_TLS_DIR: /run/iiot-pki/modbus
+      MODBUS_BIND: 172.30.88.31
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-modbus/ca.pem
+      target: /run/iiot-pki/modbus/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-modbus/peer-ca.pem
+      target: /run/iiot-pki/modbus/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-modbus/cert.pem
+      target: /run/iiot-pki/modbus/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/valve/valve-modbus/key.pem
+      target: /run/iiot-pki/modbus/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  camera:
+    user: "21005:21005"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MQTT_TLS_DIR: /run/iiot-pki/mqtt
+      MQTT_HOST: 172.30.88.1
+      MQTT_PORT: '1883'
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-mqtt/ca.pem
+      target: /run/iiot-pki/mqtt/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-mqtt/peer-ca.pem
+      target: /run/iiot-pki/mqtt/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-mqtt/cert.pem
+      target: /run/iiot-pki/mqtt/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/camera/camera-mqtt/key.pem
+      target: /run/iiot-pki/mqtt/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  environment:
+    user: "21006:21006"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MQTT_TLS_DIR: /run/iiot-pki/mqtt
+      MQTT_HOST: 172.30.88.1
+      MQTT_PORT: '1883'
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-mqtt/ca.pem
+      target: /run/iiot-pki/mqtt/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-mqtt/peer-ca.pem
+      target: /run/iiot-pki/mqtt/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-mqtt/cert.pem
+      target: /run/iiot-pki/mqtt/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/environment/environment-mqtt/key.pem
+      target: /run/iiot-pki/mqtt/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  energy:
+    user: "21007:21007"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+      MQTT_TLS_DIR: /run/iiot-pki/mqtt
+      MQTT_HOST: 172.30.88.1
+      MQTT_PORT: '1883'
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-mqtt/ca.pem
+      target: /run/iiot-pki/mqtt/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-mqtt/peer-ca.pem
+      target: /run/iiot-pki/mqtt/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-mqtt/cert.pem
+      target: /run/iiot-pki/mqtt/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/energy/energy-mqtt/key.pem
+      target: /run/iiot-pki/mqtt/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  plant:
+    user: "21008:21008"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 96
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/plant/plant-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/plant/plant-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/plant/plant-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/plant/plant-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/plant/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+  process-controller:
+    user: "21009:21009"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      MODBUS_TLS_DIR: /run/iiot-pki/modbus
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/process-controller/process-controller/ca.pem
+      target: /run/iiot-pki/modbus/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/process-controller/process-controller/peer-ca.pem
+      target: /run/iiot-pki/modbus/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/process-controller/process-controller/cert.pem
+      target: /run/iiot-pki/modbus/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/process-controller/process-controller/key.pem
+      target: /run/iiot-pki/modbus/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+  management:
+    user: "21010:21010"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 96
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    networks: !override
+      management:
+        ipv4_address: 172.30.89.10
+    image: iiot-ot-pki:local
+    pull_policy: never
+    environment:
+      SIM_LOCAL_UNAUTHENTICATED: '0'
+      IIOT_TLS_REQUIRED: '1'
+      SIM_TLS_DIR: /run/iiot-pki/http
+      SIM_TOKEN_FILE: /run/iiot-pki/simulation-token
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/management/management-http/ca.pem
+      target: /run/iiot-pki/http/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/management/management-http/peer-ca.pem
+      target: /run/iiot-pki/http/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/management/management-http/cert.pem
+      target: /run/iiot-pki/http/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/management/management-http/key.pem
+      target: /run/iiot-pki/http/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/management/simulation-token
+      target: /run/iiot-pki/simulation-token
+      read_only: true
+      bind:
+        create_host_path: false
+    ports:
+    - 127.0.0.1:8080:8080/tcp
+
+networks:
+  management: !override
+    external: true
+    name: iiot-s2-management

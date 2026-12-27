@@ -1,0 +1,55 @@
+- name: Require only local execution and explicit bundle
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts_all == ['localhost']
+      - ansible_connection == 'local'
+      - not ansible_check_mode
+      - iiot_pki_dir is match('^/[^,\n]+$')
+      - iiot_checkout is match('^/[^,\n]+$')
+- ansible.builtin.import_tasks: daemon.yaml
+- name: Ensure the pinned device checkout is present
+  ansible.builtin.stat:
+    path: "{{ iiot_devices_repo }}/simulation/modbus_tls.py"
+  register: iiot_devices_checkout
+- ansible.builtin.assert:
+    that:
+      - iiot_devices_repo is match('^/')
+      - iiot_devices_checkout.stat.exists
+- name: Verify the original private OT workload bundle
+  ansible.builtin.command:
+    argv: [python3, "{{ iiot_checkout }}/secure/check-pki.py", temperature-modbus, level-modbus, heater-modbus, valve-modbus,
+           temperature-http, level-http, heater-http, valve-http, camera-http, environment-http, energy-http,
+           camera-mqtt, environment-mqtt, energy-mqtt, process-controller, plant-http, management-http, simulation-token]
+  changed_when: false
+- name: Check host-local Scenario 2 policy service
+  ansible.builtin.command: systemctl is-active --quiet {{ item }}
+  loop: [iiot-s2.service, iiot-s2-links.service]
+  changed_when: false
+- name: Verify management bridge policy inside the selected RootlessKit namespace
+  ansible.builtin.command:
+    argv: [python3, /etc/iiot-s2-rootless.py, verify, "{{ iiot_docker.socket }}"]
+  become: true
+  changed_when: false
+  when: iiot_docker.rootless
+- name: Verify the host-managed OVS topology
+  ansible.builtin.command:
+    argv: "{{ iiot_host_prefix + ['python3', iiot_checkout + '/ot/endpoints.py', 'preflight'] }}"
+  become: true
+  changed_when: false
+- name: Check daemon seccomp and required rootful cgroup support
+  ansible.builtin.command:
+    argv: "{{ iiot_docker_prefix + ['python3', iiot_runtime_helper, 'engine'] }}"
+  changed_when: false
+- name: Render effective Compose policy (no secret values in output)
+  ansible.builtin.command:
+    argv: "{{ iiot_compose + ['config', '--format', 'json'] }}"
+  register: iiot_compose_config
+  changed_when: false
+  no_log: true
+- name: Extract and validate per-service runtime policy
+  ansible.builtin.command:
+    argv: [python3, "{{ iiot_runtime_helper }}", plan, "{{ iiot_pki_dir }}"]
+    stdin: "{{ iiot_compose_config.stdout }}"
+  register: iiot_plan
+  changed_when: false
+  no_log: true

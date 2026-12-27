@@ -6,6 +6,7 @@ rootless application daemon. A daemon's child namespace is validated before
 entering it; no global firewall is changed by this helper.
 """
 import json
+import fcntl
 import os
 from pathlib import Path
 import stat
@@ -94,20 +95,43 @@ def namespace(config):
     rows = (proc / "uid_map").read_text().splitlines()
     require([int(v) for v in rows[0].split()] == [0, uid, 1],
             "RootlessKit child is outside the expected user namespace")
-    require((proc / "ns/net").stat().st_ino != Path("/proc/self/ns/net").stat().st_ino,
-            "Refusing to apply rootless bridge policy to the host network")
     require((proc / "ns/user").stat().st_ino != Path("/proc/self/ns/user").stat().st_ino,
-            "RootlessKit child must have a separate user namespace")
-    return proc
+            "Rootless Docker must have a separate user namespace")
+    network = proc / "ns/net"
+    if network.stat().st_ino == Path("/proc/self/ns/net").stat().st_ino:
+        # Docker 29+ may run dockerd in the host network namespace while
+        # RootlessKit keeps the bridge namespace in a detached nsfs mount.
+        # The daemon reports its own RootlessKit state directory via /version.
+        components = json.loads(docker(uri, "version", "--format", "{{json .Server.Components}}"))
+        kit = next((c for c in components if c["Name"].lower() == "rootlesskit"), {})
+        state_dir = Path(kit.get("Details", {}).get("StateDir", ""))
+        require(state_dir.is_absolute(), "RootlessKit did not report its detached netns directory")
+        network = proc / "root" / str(state_dir).lstrip("/") / "netns"
+        if not network.exists():
+            child_file = state_dir / "child_pid"
+            st = child_file.lstat()
+            require(stat.S_ISREG(st.st_mode) and st.st_uid == uid, "Unsafe RootlessKit child_pid")
+            child = Path("/proc") / str(int(child_file.read_text().strip()))
+            require((child / "ns/user").stat().st_ino == (proc / "ns/user").stat().st_ino,
+                    "Unexpected RootlessKit child user namespace")
+            network = child / "root" / str(state_dir).lstrip("/") / "netns"
+    return proc, network
 
 
-def nsrun(proc, *args):
-    # Hold the namespace fd while running the host utility. This avoids
-    # switching into a recycled PID's namespace during the actual command.
-    fd = os.open(proc / "ns/net", os.O_RDONLY)
+def nsrun(target, *args):
+    # Hold the network namespace fd; validate its owning user namespace
+    # (Linux NS_GET_USERNS ioctl) before using host tools in it.
+    proc, network = target
+    fd = os.open(network, os.O_RDONLY)
     try:
         require(os.fstat(fd).st_ino != Path("/proc/self/ns/net").stat().st_ino,
                 "Refusing host namespace")
+        owner = fcntl.ioctl(fd, 0xB701)
+        try:
+            require(os.fstat(owner).st_ino == (proc / "ns/user").stat().st_ino,
+                    "Network namespace not owned by the selected Docker user namespace")
+        finally:
+            os.close(owner)
         return run(["nsenter", f"--net=/proc/self/fd/{fd}", "--", *args], pass_fds=(fd,))
     finally:
         os.close(fd)
@@ -160,12 +184,12 @@ def remove(config):
 
 
 def validate_container(pid, config):
-    parent = namespace(config)
+    parent, network = namespace(config)
     proc = Path("/proc") / str(pid)
     require((proc / "ns/user").stat().st_ino == (parent / "ns/user").stat().st_ino,
             "Docker PID is not in the selected daemon's user namespace")
     target = (proc / "ns/net").stat().st_ino
-    require(target not in ((parent / "ns/net").stat().st_ino,
+    require(target not in (network.stat().st_ino,
                            Path("/proc/self/ns/net").stat().st_ino),
             "Refusing to attach an OT port to a shared network namespace")
 

@@ -19,7 +19,6 @@
       environment:
         IIOT_RUNTIME_GENERATION: "{{ (iiot_stage.stdout | from_json).generation }}"
       changed_when: true
-      no_log: true
     - name: Attach the existing OVS namespaces from the host
       ansible.builtin.command:
         argv: [python3, "{{ iiot_checkout }}/ot/endpoints.py", attach]

@@ -233,6 +233,10 @@ def main():
         print(json.dumps(policy(json.load(sys.stdin), sys.argv[2])))
     elif mode == "stage":
         stage(json.load(sys.stdin), Path("/source"), Path("/stage"))
+    elif mode == "profile":
+        for service, c in containers(sys.argv[2]).items():
+            require("IIOT_TLS_REQUIRED=1" in c["Config"]["Env"],
+                    f"{service}: stop the insecure simulation first")
     elif mode == "engine":
         engine()
     elif mode == "verify":

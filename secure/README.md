@@ -9,3 +9,6 @@ safe rollback. This is not the final fully segmented security scenario.
 
 The secure up/verify lifecycle now delegates container policy to the local
 [Ansible hardening playbooks](../hardening/README.md).
+
+Run the lifecycle as the normal Debian Docker user; rootless Docker is supported.
+Only the OVS and host monitoring tasks require sudo via Ansible.

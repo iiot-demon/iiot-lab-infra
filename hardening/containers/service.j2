@@ -1,17 +1,21 @@
 [Unit]
 Description=IIoT container runtime policy check
+{% if iiot_docker.rootless %}
+After=user@{{ iiot_docker.uid }}.service
+{% else %}
 After=docker.service
-ConditionPathExists=/run/docker.sock
+{% endif %}
+ConditionPathExists={{ iiot_docker.socket | replace('unix://', '') }}
 
 [Service]
 Type=oneshot
-Environment=DOCKER_HOST=unix:///var/run/docker.sock
+Environment=DOCKER_HOST={{ iiot_docker.socket }}
 ExecStart=/usr/bin/python3 /etc/{{ iiot_monitor_name }}/runtime.py monitor /etc/{{ iiot_monitor_name }}/policy.json
 SyslogIdentifier={{ iiot_monitor_name }}
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome={{ 'read-only' if iiot_docker.rootless else 'yes' }}
 PrivateTmp=yes
 RestrictAddressFamilies=AF_UNIX
-CapabilityBoundingSet=
+CapabilityBoundingSet={{ 'CAP_DAC_OVERRIDE' if iiot_docker.rootless else '' }}
 TimeoutStartSec=45

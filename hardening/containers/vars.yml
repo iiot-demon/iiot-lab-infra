@@ -2,12 +2,11 @@
 iiot_checkout: "{{ (playbook_dir + '/../..') | realpath }}"
 iiot_pki_dir: "{{ lookup('env', 'IIOT_PKI_DIR') }}"
 iiot_devices_repo: "{{ lookup('env', 'IIOT_DEVICES_REPO') }}"
-iiot_rootful: true
 iiot_docker_prefix: >-
   {{ ['env', '-u', 'COMPOSE_PROJECT_NAME', '-u', 'COMPOSE_PROFILES',
-       '-u', 'COMPOSE_FILE', '-u', 'COMPOSE_ENV_FILES']
-       + (['-u', 'DOCKER_CONTEXT'] if iiot_rootful else [])
-       + ['COMPOSE_DISABLE_ENV_FILE=1'] + (['DOCKER_HOST=unix:///var/run/docker.sock'] if iiot_rootful else []) }}
+       '-u', 'COMPOSE_FILE', '-u', 'COMPOSE_ENV_FILES', '-u', 'DOCKER_CONTEXT',
+       'COMPOSE_DISABLE_ENV_FILE=1', 'DOCKER_HOST=' + iiot_docker.socket] }}
+iiot_host_prefix: "{{ iiot_docker_prefix + ['IIOT_ROOTLESS_DOCKER=' + ('1' if iiot_docker.rootless else '0')] }}"
 iiot_compose: "{{ iiot_docker_prefix + ['docker', 'compose', '--project-directory', iiot_checkout + '/simulation'] + ['-f', iiot_checkout + '/simulation/compose.yaml'] + ['-f', iiot_checkout + '/simulation/compose.vxlan.yaml'] + ['-f', iiot_checkout + '/simulation/compose.secure.yaml'] }}"
 iiot_env:
   IIOT_PKI_DIR: "{{ iiot_pki_dir }}"

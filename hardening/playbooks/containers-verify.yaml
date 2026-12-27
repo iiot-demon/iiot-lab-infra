@@ -11,5 +11,6 @@
     - ansible.builtin.import_tasks: ../containers/verify.yaml
     - name: Verify OVS endpoint attachment
       ansible.builtin.command:
-        argv: [python3, "{{ iiot_checkout }}/ot/endpoints.py", verify]
+        argv: "{{ iiot_host_prefix + ['python3', iiot_checkout + '/ot/endpoints.py', 'verify'] }}"
+      become: true
       changed_when: false

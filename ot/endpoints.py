@@ -11,6 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "networking" / "ovs"))
 import manager as m
+import rootless
 
 BRIDGE = os.environ.get("OT_OVS_BRIDGE", "br-sim")
 TUNNEL = os.environ.get("OT_OVS_TUNNEL", "vxlan0")
@@ -18,6 +19,7 @@ MTU = int(os.environ.get("OT_MTU", "1450"))
 
 
 SECURE = os.environ.get("IIOT_S2_VLAN") == "1"
+ROOTLESS = os.environ.get("IIOT_ROOTLESS_DOCKER") == "1"
 
 
 def topology():
@@ -156,6 +158,7 @@ def main():
             validate_overlay(t)
         elif m.run("systemctl", "is-active", "--quiet", "iiot-ovs-reconcile.timer", check=False).returncode == 0:
             raise RuntimeError("Stop legacy OVS timer first")
+        config = rootless.load_config(os.environ.get("DOCKER_HOST")) if ROOTLESS else None
         containers = m.project_containers(t)
         if args.action in ("preflight", "preflight-down"):
             for name, container in containers.items():
@@ -174,6 +177,8 @@ def main():
                 continue
             if not pid:
                 raise RuntimeError(f"{name}: container not running")
+            if config:
+                rootless.validate_container(pid, config)
             if "OT_LINK_MODE=vxlan" not in container["Config"].get("Env", []):
                 raise RuntimeError(f"{name}: not started with the VXLAN Compose override")
             if args.action == "attach":

@@ -9,14 +9,18 @@ launcher. Prepare network and PKI first. Requires Ansible Core, Docker Compose
 v2, and the same existing workload dependencies. Use Debian/Pi cgroup v2.
 
 
-On Debian, in the infra checkout:
+On Debian, in the infra checkout, run as the existing Docker user. Both OT
+and cloud use the selected local Docker context. Ansible elevates host OVS
+and monitoring tasks only.
 
-    sudo env IIOT_PKI_DIR="$HOME/.local/share/iiot-pki/infra" IIOT_DEVICES_REPO="/absolute/path/to/iiot-lab-devices" ansible-playbook -i localhost, -c local hardening/playbooks/containers-up.yaml
-    sudo env IIOT_PKI_DIR="$HOME/.local/share/iiot-pki/infra" IIOT_DEVICES_REPO="/absolute/path/to/iiot-lab-devices" ansible-playbook -i localhost, -c local hardening/playbooks/containers-verify.yaml
+    env IIOT_PKI_DIR="$HOME/.local/share/iiot-pki/infra" IIOT_DEVICES_REPO="/absolute/path/to/iiot-lab-devices" ansible-playbook -i localhost, -c local hardening/playbooks/containers-up.yaml -K
+    env IIOT_PKI_DIR="$HOME/.local/share/iiot-pki/infra" IIOT_DEVICES_REPO="/absolute/path/to/iiot-lab-devices" ansible-playbook -i localhost, -c local hardening/playbooks/containers-verify.yaml -K
 
 The ten simulation services run as distinct named UIDs 21001–21010 inside the
 device image. OVS attaches network namespaces from the host, so the applications
-do not require NET_ADMIN or NET_RAW. No host login accounts are created.
+do not require NET_ADMIN or NET_RAW. No host login accounts are created. Secure OT containers do not restart
+automatically because their transient OVS attachments and the rootless
+management namespace policy must be restored by the launcher.
 
 
 Every long-running secure container drops all Linux capabilities, uses

@@ -4,6 +4,7 @@ services:
     user: "21001:21001"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -85,6 +86,7 @@ services:
     user: "21002:21002"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -166,6 +168,7 @@ services:
     user: "21003:21003"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -247,6 +250,7 @@ services:
     user: "21004:21004"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -328,6 +332,7 @@ services:
     user: "21005:21005"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -410,6 +415,7 @@ services:
     user: "21006:21006"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -492,6 +498,7 @@ services:
     user: "21007:21007"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -574,6 +581,7 @@ services:
     user: "21008:21008"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -629,6 +637,7 @@ services:
     user: "21009:21009"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -677,6 +686,7 @@ services:
     user: "21010:21010"
     labels:
       iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

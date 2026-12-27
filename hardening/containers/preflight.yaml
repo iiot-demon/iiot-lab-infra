@@ -6,9 +6,35 @@
       - not ansible_check_mode
       - iiot_pki_dir is match('^/[^,\n]+$')
       - iiot_checkout is match('^/[^,\n]+$')
-- name: Validate existing secure topology, daemon and PKI inputs
+- ansible.builtin.import_tasks: daemon.yaml
+- name: Ensure the pinned device checkout is present
+  ansible.builtin.stat:
+    path: "{{ iiot_devices_repo }}/simulation/modbus_tls.py"
+  register: iiot_devices_checkout
+- ansible.builtin.assert:
+    that:
+      - iiot_devices_repo is match('^/')
+      - iiot_devices_checkout.stat.exists
+- name: Verify the original private OT workload bundle
   ansible.builtin.command:
-    argv: [bash, "{{ iiot_checkout }}/secure/lifecycle.sh", preflight]
+    argv: [python3, "{{ iiot_checkout }}/secure/check-pki.py", temperature-modbus, level-modbus, heater-modbus, valve-modbus,
+           temperature-http, level-http, heater-http, valve-http, camera-http, environment-http, energy-http,
+           camera-mqtt, environment-mqtt, energy-mqtt, process-controller, plant-http, management-http, simulation-token]
+  changed_when: false
+- name: Check host-local Scenario 2 policy service
+  ansible.builtin.command: systemctl is-active --quiet {{ item }}
+  loop: [iiot-s2.service, iiot-s2-links.service]
+  changed_when: false
+- name: Verify management bridge policy inside the selected RootlessKit namespace
+  ansible.builtin.command:
+    argv: [python3, /etc/iiot-s2-rootless.py, verify, "{{ iiot_docker.socket }}"]
+  become: true
+  changed_when: false
+  when: iiot_docker.rootless
+- name: Verify the host-managed OVS topology
+  ansible.builtin.command:
+    argv: "{{ iiot_host_prefix + ['python3', iiot_checkout + '/ot/endpoints.py', 'preflight'] }}"
+  become: true
   changed_when: false
 - name: Check daemon seccomp and required rootful cgroup support
   ansible.builtin.command:

@@ -21,11 +21,14 @@
       changed_when: true
     - name: Attach the existing OVS namespaces from the host
       ansible.builtin.command:
-        argv: [python3, "{{ iiot_checkout }}/ot/endpoints.py", attach]
+        argv: "{{ iiot_host_prefix + ['python3', iiot_checkout + '/ot/endpoints.py', 'attach'] }}"
+      become: true
       changed_when: true
     - name: Verify OVS endpoint attachment
       ansible.builtin.command:
-        argv: [python3, "{{ iiot_checkout }}/ot/endpoints.py", verify]
+        argv: "{{ iiot_host_prefix + ['python3', iiot_checkout + '/ot/endpoints.py', 'verify'] }}"
+      become: true
       changed_when: false
     - ansible.builtin.import_tasks: ../containers/verify.yaml
     - ansible.builtin.import_tasks: ../containers/monitor.yaml
+      become: true

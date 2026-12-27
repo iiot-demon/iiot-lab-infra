@@ -9,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import stat
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -56,11 +58,7 @@ def discover():
     uid = p.stat().st_uid if rootless else 0
     if rootless:
         require(uid != 0 and os.geteuid() in (uid, 0), "Select your own rootless Docker daemon")
-    state = Path(os.environ.get("DOCKER_ROOTLESS_ROOTLESSKIT_STATE_DIR",
-                 str(Path(os.environ.get("XDG_RUNTIME_DIR", str(p.parent))) / "docker-rootless")))
-    require(state.is_absolute(), "RootlessKit state directory must be absolute")
-    return {"socket": uri, "rootless": rootless, "uid": uid,
-            "pidfile": str(state / "child_pid") if rootless else ""}
+    return {"socket": uri, "rootless": rootless, "uid": uid}
 
 
 def load_config(uri=None):
@@ -81,13 +79,18 @@ def namespace(config):
     require(p.stat().st_uid == uid, "Rootless Docker socket owner changed")
     sec = json.loads(docker(uri, "info", "--format", "{{json .SecurityOptions}}"))
     require(any("name=rootless" in opt for opt in sec), "Expected rootless Docker daemon")
-    pidfile = Path(config["pidfile"])
-    s = pidfile.lstat()
-    require(stat.S_ISREG(s.st_mode) and s.st_uid == uid, "Unsafe RootlessKit child_pid")
-    pid = int(pidfile.read_text().strip())
-    require(pid > 1, "Invalid RootlessKit child PID")
+    # Use Linux's authenticated Unix-socket peer PID. RootlessKit versions
+    # differ in their state directory and detached-netns layout, so the
+    # actual Docker listener (dockerd) is a more reliable anchor than a
+    # RootlessKit child_pid file. The kernel reports host-mapped credentials.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+        conn.settimeout(5)
+        conn.connect(str(p))
+        pid, peer_uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET,
+                                          socket.SO_PEERCRED, struct.calcsize("3i")))
+    require(pid > 1 and peer_uid == uid, "Docker socket peer has unexpected host credentials")
     proc = Path("/proc") / str(pid)
-    require(proc.stat().st_uid == uid, "RootlessKit child process has wrong owner")
+    require(proc.stat().st_uid == uid, "Docker daemon process has wrong owner")
     rows = (proc / "uid_map").read_text().splitlines()
     require([int(v) for v in rows[0].split()] == [0, uid, 1],
             "RootlessKit child is outside the expected user namespace")

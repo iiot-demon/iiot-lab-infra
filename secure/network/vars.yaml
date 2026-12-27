@@ -9,3 +9,4 @@ shared_ports:
   - {port: br-sim, mode: access, vids: "4094"}
   - {port: br-cloud, mode: access, vids: '60'}
 router_ports: []
+field_ips: [172.30.88.20, 172.30.88.21, 172.30.88.30, 172.30.88.31]

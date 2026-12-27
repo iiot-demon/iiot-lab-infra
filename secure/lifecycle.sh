@@ -27,14 +27,7 @@ preflight() {
 }
 case "${1:-}" in
   preflight) preflight ;;
-  up)
-    preflight
-    docker build -t iiot-ot-pki:local "$IIOT_DEVICES_REPO/simulation"
-    "${compose[@]}" up -d --no-build
-    "${endpoints[@]}" attach
-    "${endpoints[@]}" verify
-    ;;
-  verify) preflight; "${endpoints[@]}" verify; "${compose[@]}" ps ;;
+  up|verify) exec ansible-playbook -i localhost, -c local "$root/hardening/playbooks/containers-$1.yaml" ;;
   down)
     : "${IIOT_PKI_DIR:?Set bundle path}"
     # Refuse to stop a different profile.
@@ -43,6 +36,7 @@ case "${1:-}" in
     done
     "${compose[@]}" down
     "${endpoints[@]}" detach
+    if systemctl cat iiot-ot-containers.timer >/dev/null 2>&1; then systemctl disable --now iiot-ot-containers.timer; fi
     ;;
   *) echo "Usage: sudo env IIOT_PKI_DIR=/absolute/path IIOT_DEVICES_REPO=/absolute/path bash secure/lifecycle.sh preflight|up|verify|down"; exit 2 ;;
 esac
